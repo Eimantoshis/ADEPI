@@ -1,0 +1,337 @@
+openapi: 3.1.1
+info:
+  title: Business Management API
+  version: 1.0.0
+  description: API contracts for Order, Payments, User, and Reservation management.
+
+servers:
+  - url: https://api.bmp.com
+    description: PROD server
+
+paths:
+  /orders:
+    post:
+      summary: Create Order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                customerId:
+                  type: string
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orderId: { type: string, example: order_123 }
+                  status: { type: string, example: open }
+                  createdAt: { type: string, example: "2025-10-16T12:09:34Z"}
+                  items: { type: array, items: { type: object } }
+                  totals:
+                    type: object
+                    properties:
+                      subtotal: { type: number, example: 0 }
+                      taxTotal: { type: number, example: 0 }
+                      discountTotal: { type: number, example: 0 }
+                      tip: { type: number, example: 0 }
+                      orderTotal: { type: number, example: 0 }
+                      currency: { type: string, example: EUR }
+        "400": { description: Bad Request — invalid input }
+        "401": { description: Unauthorized — user not logged in }
+        "500": { description: Internal Server Error }
+
+  /orders/{orderId}:
+    post:
+      summary: Update order (add/remove items)
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                action: { type: string, enum: [add, remove] }
+                productId: { type: string }
+                quantity: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  status: { type: string }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        itemId: { type: string }
+                        quantity: { type: integer }
+                        unitPrice: { type: number }
+                  totals:
+                    type: object
+                    properties:
+                      subtotal: { type: number }
+                      taxTotal: { type: number }
+                      orderTotal: { type: number }
+                      currency: { type: string }
+        "404": { description: Not Found — order or product doesn’t exist }
+        "409": { description: Conflict — order already closed }
+
+    delete:
+      summary: Cancel order
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK — order cancelled }
+        "404": { description: Not Found — order not found }
+        "409": { description: Conflict — cannot cancel closed order }
+
+  /orders/{orderId}/tip:
+    post:
+      summary: Add tip to an order
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount: { type: number }
+                type: { type: string, example: serviceCharge }
+      responses:
+        "200": { description: OK — tip applied }
+        "404": { description: Not Found — order not found }
+        "409": { description: Conflict — cannot add tip to a closed order }
+
+  /orders/{orderId}/payments:
+    post:
+      summary: Process payment
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                method:
+                  type: string
+                  enum: [card, cash, giftcard]
+                amount: { type: number }
+                currency: { type: string, example: EUR }
+      responses:
+        "200": { description: Payment successful }
+        "402": { description: Payment required — payment failed }
+        "404": { description: Not Found — order not found }
+
+  /orders/{orderId}/discounts:
+    post:
+      summary: Apply discount
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scope: { type: string, enum: [item, order] }
+                itemId: { type: string }
+                type: { type: string, enum: [percentage, fixed] }
+                value: { type: number }
+      responses:
+        "200": { description: OK — discount applied }
+        "404": { description: Not Found — order or item not found }
+        "409": { description: Conflict — cannot apply discount }
+
+  /users:
+    post:
+      summary: Create employee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string }
+                password: { type: string}
+                name: { type: string }
+                role: { type: string }
+      responses:
+        "201": { description: Created — user created }
+        "409": { description: Conflict — email already exists }
+
+  /users/{userId}:
+    patch:
+      summary: Modify employee details
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                password: { type: string }
+                role: { type: string }
+      responses:
+        "200": { description: OK — employee updated }
+        "404": { description: Not Found — user not found }
+
+    delete:
+      summary: Deactivate employee
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK — employee deactivated }
+        "404": { description: Not Found — user not found }
+
+  /taxes:
+    post:
+      summary: Create tax
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                percentage: { type: number }
+      responses:
+        "201": { description: Created — tax created }
+        "400": { description: Bad Request — invalid input }
+
+  /taxes/{taxId}:
+    patch:
+      summary: Edit tax
+      parameters:
+        - name: taxId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                percentage: { type: number }
+      responses:
+        "200": { description: OK — tax updated }
+        "404": { description: Not Found — tax not found }
+
+    delete:
+      summary: Delete tax
+      parameters:
+        - name: taxId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK — tax deleted }
+        "404": { description: Not Found — tax not found }
+        "409": { description: Conflict — tax cannot be deleted (in use) }
+
+  /reservations:
+    post:
+      summary: Create reservation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                customer:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    phone: { type: string }
+                employeeId: { type: string }
+                serviceId: { type: string }
+                time: { type: string, format: date-time }
+      responses:
+        "201": { description: Created — reservation confirmed }
+        "400": { description: Bad Request — invalid input }
+        "409": { description: Conflict — time unavailable }
+
+  /reservations/{reservationId}:
+    patch:
+      summary: Adjust reservation
+      parameters:
+        - name: reservationId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                customer:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    phone: { type: string }
+                employeeId: { type: string }
+                serviceId: { type: string }
+                time: { type: string, format: date-time }
+      responses:
+        "200": { description: OK — reservation updated }
+        "404": { description: Not Found — reservation not found }
+        "409": { description: Conflict — new time slot unavailable }
+
+    delete:
+      summary: Cancel reservation
+      parameters:
+        - name: reservationId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK — reservation cancelled }
+        "404": { description: Not Found — reservation not found }
