@@ -1,0 +1,370 @@
+import { PrismaClient } from '../generated/prisma/index.js';
+import bcrypt from 'bcryptjs';
+import { generateTokenAndSetCookie } from "../lib/utils/generateToken.js";
+
+const prisma = new PrismaClient();
+
+export const signupSuperAdmin = async (req, res) => {
+    try {
+        const {email, username, password, firstName, lastName, phone} = req.body;
+
+        if (!email || !username || !password || !firstName || !lastName || !phone) {
+            return res.status(400).json({ error: "All fields are required" });
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            return res.status(400).json({ error: "Invalid email format" });
+        }
+
+
+        if (username.length < 3) {
+            return res.status(400).json({ error: "Username must be at least 3 characters long" });
+        }
+
+        const usernameRegex = /^[a-zA-Z0-9_-]+$/;
+        if (!usernameRegex.test(username)) {
+            return res.status(400).json({ error: "Username can only contain letters, numbers, underscores, and hyphens" });
+        }
+
+        const existingUser = await prisma.user.findUnique({ where: { username } });
+        if (existingUser) {
+            return res.status(400).json({ error: "Username already exists" });
+        }
+
+        if (password.length < 6) {
+            return res.status(400).json({ error: "Password must be at least 6 characters long" });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+
+        const phoneRegex = /^\+[1-9]\d{7,14}$/; 
+        if (!phoneRegex.test(phone)) {
+            return res.status(400).json({ error: "Invalid phone number format. Must start with '+' and contain 8-15 digits." });
+        }
+
+        const result = await prisma.$transaction(async (tx) => {
+            const superAdmin = await tx.user.create({
+                data: {
+                    email,
+                    username,
+                    password: hashedPassword,
+                    firstName,
+                    lastName,
+                    phone,
+                    role: 'SUPER_ADMIN',
+                }
+            });
+
+
+            return { superAdmin };
+        });
+
+        generateTokenAndSetCookie(result.superAdmin.id, res);
+
+        res.status(201).json({
+            message: "Super Admin created successfully",
+            user: {
+                email: result.superAdmin.email,
+                id: result.superAdmin.id,
+                username: result.superAdmin.username,
+                firstName: result.superAdmin.firstName,
+                lastName: result.superAdmin.lastName,
+                phone: result.superAdmin.phone,
+                role: result.superAdmin.role
+            }
+        });
+
+    } catch (error) {
+        console.log("Error in signupSuperAdmin controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const signupAdmin = async (req, res) => {
+    try {
+        const {email, username, password, firstName, lastName, phone} = req.body;
+
+
+        if (!email || !username || !password || !firstName || !lastName || !phone) {
+            return res.status(400).json({ error: "All fields are required" });
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            return res.status(400).json({ error: "Invalid email format" });
+        }
+
+        if (username.length < 3) {
+            return res.status(400).json({ error: "Username must be at least 3 characters long" });
+        }
+
+        const usernameRegex = /^[a-zA-Z0-9_-]+$/;
+        if (!usernameRegex.test(username)) {
+            return res.status(400).json({ error: "Username can only contain letters, numbers, underscores, and hyphens" });
+        }
+
+        const existingUser = await prisma.user.findUnique({ where: { username } });
+        if (existingUser) {
+            return res.status(400).json({ error: "Username already exists" });
+        }
+
+        if (password.length < 6) {
+            return res.status(400).json({ error: "Password must be at least 6 characters long" });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+
+        const phoneRegex = /^\+[1-9]\d{7,14}$/; 
+        if (!phoneRegex.test(phone)) {
+            return res.status(400).json({ error: "Invalid phone number format. Must start with '+' and contain 8-15 digits." });
+        }
+
+        const result = await prisma.$transaction(async (tx) => {
+            const admin = await tx.user.create({
+                data: {
+                    email,
+                    username,
+                    password: hashedPassword,
+                    firstName,
+                    lastName,
+                    phone,
+                    role: 'BUSINESS_ADMIN',
+                }
+            });
+
+
+            return { admin };
+        });
+
+        generateTokenAndSetCookie(result.admin.id, res);
+
+        res.status(201).json({
+            message: "Admin created successfully",
+            user: {
+                email: result.admin.email,
+                id: result.admin.id,
+                username: result.admin.username,
+                firstName: result.admin.firstName,
+                lastName: result.admin.lastName,
+                phone: result.admin.phone,
+                role: result.admin.role
+            }
+        });
+
+    } catch (error) {
+        console.log("Error in signupAdmin controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const signupWorker = async (req, res) => {
+    try {
+        const {email, username, password, firstName, lastName, phone} = req.body;
+
+
+        if (!email || !username || !password || !firstName || !lastName || !phone) {
+            return res.status(400).json({ error: "All fields are required" });
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            return res.status(400).json({ error: "Invalid email format" });
+        }
+
+        if (username.length < 3) {
+            return res.status(400).json({ error: "Username must be at least 3 characters long" });
+        }
+
+        const usernameRegex = /^[a-zA-Z0-9_-]+$/;
+        if (!usernameRegex.test(username)) {
+            return res.status(400).json({ error: "Username can only contain letters, numbers, underscores, and hyphens" });
+        }
+
+        const existingUser = await prisma.user.findUnique({ where: { username } });
+        if (existingUser) {
+            return res.status(400).json({ error: "Username already exists" });
+        }
+
+        if (password.length < 6) {
+            return res.status(400).json({ error: "Password must be at least 6 characters long" });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+
+        const phoneRegex = /^\+[1-9]\d{7,14}$/; 
+        if (!phoneRegex.test(phone)) {
+            return res.status(400).json({ error: "Invalid phone number format. Must start with '+' and contain 8-15 digits." });
+        }
+
+        const result = await prisma.$transaction(async (tx) => {
+            const worker = await tx.user.create({
+                data: {
+                    email,
+                    username,
+                    password: hashedPassword,
+                    firstName,
+                    lastName,
+                    phone,
+                    role: 'WORKER',
+                }
+            });
+
+
+            return { worker };
+        });
+
+        generateTokenAndSetCookie(result.worker.id, res);
+
+        res.status(201).json({
+            message: "Worker created successfully",
+            user: {
+                email: result.worker.email,
+                id: result.worker.id,
+                username: result.worker.username,
+                firstName: result.worker.firstName,
+                lastName: result.worker.lastName,
+                phone: result.worker.phone,
+                role: result.worker.role
+            }
+        });
+
+    } catch (error) {
+        console.log("Error in signupWorker controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const getAllSuperAdmins = async (req, res) => {
+    try {
+        const superAdmins = await prisma.user.findMany({
+            where: { role: 'SUPER_ADMIN' },
+            select: {
+                id: true,
+                email: true,
+                username: true,
+                firstName: true,
+                lastName: true,
+                phone: true,
+                createdAt: true,
+                lastLoginAt: true
+            }
+        });
+
+        res.status(200).json({ superAdmins });
+
+    } catch (error) {
+        console.log("Error in getAllSuperAdmins controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const getAllAdmins = async (req, res) => {
+    try {
+        const admins = await prisma.user.findMany({
+            where: { role: 'BUSINESS_ADMIN' },
+            select: {
+                id: true,
+                email: true,
+                username: true,
+                firstName: true,
+                lastName: true,
+                phone: true,
+                createdAt: true,
+                lastLoginAt: true
+            }
+        });
+
+        res.status(200).json({ admins});
+
+    } catch (error) {
+        console.log("Error in getAllAdmins controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const getAllWorkers = async (req, res) => {
+    
+    try {
+        const workers = await prisma.user.findMany({
+            where: { role: 'WORKER' },
+            select: {
+                id: true,
+                email: true,
+                username: true,
+                firstName: true,
+                lastName: true,
+                phone: true,
+                createdAt: true,
+                lastLoginAt: true
+            }
+        });
+
+        res.status(200).json({ workers});
+
+    } catch (error) {
+        console.log("Error in getAllWorkers controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const login = async (req, res) => {
+    try {
+
+        const {username, password } = req.body;
+        if (!username || !password) {
+            return res.status(400).json({ error: "Username and password are required" });
+        }
+        let user;
+        user = await prisma.user.findUnique({
+            where: { username },
+        });
+        if (!user) {
+            return res.status(400).json({ error: "Invalid credentials" });
+        }
+
+        if (!user.password) {
+            return res.status(500).json({ error: "Password not set for this user" });
+        }
+
+        const isPasswordCorrect = await bcrypt.compare(password, user.password);
+        if (!isPasswordCorrect) {
+            return res.status(400).json({ error: "Invalid credentials" });
+        }
+
+        // Update last login
+        await prisma.user.update({
+            where: { id: user.id },
+            data: { lastLoginAt: new Date() }
+        });
+
+        generateTokenAndSetCookie(user.id, res);
+
+        res.status(200).json({
+            id: user.id,
+            email: user.email,
+            username: user.username,
+            firstName: user.firstName,
+            lastName: user.lastName,
+            role: user.role,
+            phone: user.phone,
+        });
+
+    } catch (error) {
+        console.log("Error in login controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const logout = async (req, res) => {
+    try {
+        res.cookie("jwt", "", { maxAge: 0 });
+        res.status(200).json({ message: "User logged out successfully" });
+    } catch (error) {
+        console.log("Error in logout controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
