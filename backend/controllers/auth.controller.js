@@ -343,6 +343,9 @@ export const login = async (req, res) => {
 
         generateTokenAndSetCookie(user.id, res);
 
+        console.log("🍪 Cookie should be set now");
+        console.log("Response headers:", res.getHeaders());
+
         res.status(200).json({
             id: user.id,
             email: user.email,
@@ -366,5 +369,32 @@ export const logout = async (req, res) => {
     } catch (error) {
         console.log("Error in logout controller", error.message);
         res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const getAuthUser = async (req, res) => {
+    try {
+        const user = await prisma.user.findUnique({
+            where : {id: req.user.id},
+            select: {
+                id: true,
+                email: true,
+                username: true,
+                firstName: true,
+                lastName: true,
+                phone: true,
+                role: true,
+                createdAt: true,
+                lastLoginAt: true
+            }
+
+        })
+
+        
+        res.status(200).json({ user });
+    } catch (error) {
+        console.log("Error in getAuthUser controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+        
     }
 };

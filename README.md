@@ -1,6 +1,13 @@
-To start the project:
+## To start the project:
 
-- Might need npm install before npm run dev if running for the first time
+This should setup DB, backend and frontend
+- /adepi: npm run setup \
+If didn't work, try to setup everything by bits
+
+
+
+
+- ! Might need 'npm install' before npm run dev if running for the first time
 ## Frontend:
 
 /adepi/frontend: npm run dev
@@ -11,8 +18,9 @@ To start the project:
 
 ## Database
 
- docker compose up -d
-
+/adepi: docker compose up -d \
+/adepi: npm run prisma:generate \
+/adepi: npm run prisma:migrate
 
 
 ## .env
