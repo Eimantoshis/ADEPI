@@ -6,7 +6,7 @@ const LoginPage = ({setUser}) => {
         password: ""
     });
 
-    const  handleSubmit = async (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         try {
             const res = await fetch("/api/auth/login", {
