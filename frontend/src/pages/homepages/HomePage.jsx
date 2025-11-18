@@ -17,7 +17,7 @@ function HomePage({ user, setUser }) {
             }
             setUser(null);
         } catch (error) {
-            console.log("Login error:", error.message);
+            console.log("Logout error:", error.message);
             alert(error.message || "Logout failed");
         }
 
