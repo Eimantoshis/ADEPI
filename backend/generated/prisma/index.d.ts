@@ -25,6 +25,7 @@ export type User = $Result.DefaultSelection<Prisma.$UserPayload>
 export namespace $Enums {
   export const UserRole: {
   SUPER_ADMIN: 'SUPER_ADMIN',
+  MANAGER: 'MANAGER',
   BUSINESS_ADMIN: 'BUSINESS_ADMIN',
   WORKER: 'WORKER'
 };

@@ -123,6 +123,7 @@ exports.Prisma.NullsOrder = {
 };
 exports.UserRole = exports.$Enums.UserRole = {
   SUPER_ADMIN: 'SUPER_ADMIN',
+  MANAGER: 'MANAGER',
   BUSINESS_ADMIN: 'BUSINESS_ADMIN',
   WORKER: 'WORKER'
 };
@@ -177,8 +178,8 @@ const config = {
       }
     }
   },
-  "inlineSchema": "// This is your Prisma schema file,\n// learn more about it in the docs: https://pris.ly/d/prisma-schema\n\ngenerator client {\n  provider = \"prisma-client-js\"\n  output   = \"../generated/prisma\"\n}\n\ndatasource db {\n  provider = \"postgresql\"\n  url      = env(\"DATABASE_URL\")\n}\n\nenum UserRole {\n  SUPER_ADMIN // Can create businesses and business admins\n  BUSINESS_ADMIN // Can manage multiple businesses and create workers\n  WORKER // Can only access assigned business\n}\n\nmodel User {\n  id          Int       @id @default(autoincrement())\n  email       String    @unique\n  username    String    @unique\n  password    String\n  firstName   String\n  lastName    String\n  phone       String\n  role        UserRole  @default(WORKER)\n  createdAt   DateTime  @default(now())\n  updatedAt   DateTime  @updatedAt\n  lastLoginAt DateTime?\n}\n",
-  "inlineSchemaHash": "a93e9f0aaf121252ffa221368316d1050b9af3314669e278853aa2d6cce948d9",
+  "inlineSchema": "// This is your Prisma schema file,\n// learn more about it in the docs: https://pris.ly/d/prisma-schema\n\ngenerator client {\n  provider = \"prisma-client-js\"\n  output   = \"../generated/prisma\"\n}\n\ndatasource db {\n  provider = \"postgresql\"\n  url      = env(\"DATABASE_URL\")\n}\n\nenum UserRole {\n  SUPER_ADMIN // Can create businesses and business admins\n  MANAGER\n  BUSINESS_ADMIN // Can manage multiple businesses and create workers\n  WORKER // Can only access assigned business\n}\n\nmodel User {\n  id          Int       @id @default(autoincrement())\n  email       String    @unique\n  username    String    @unique\n  password    String\n  firstName   String\n  lastName    String\n  phone       String\n  role        UserRole  @default(WORKER)\n  createdAt   DateTime  @default(now())\n  updatedAt   DateTime  @updatedAt\n  lastLoginAt DateTime?\n}\n",
+  "inlineSchemaHash": "00fb573f517cb6f67b5b8546844c288bccbca49b067dabc82a3a78a8d8028fc7",
   "copyEngine": true
 }
 config.dirname = '/'

@@ -13,6 +13,7 @@ datasource db {
 
 enum UserRole {
   SUPER_ADMIN // Can create businesses and business admins
+  MANAGER
   BUSINESS_ADMIN // Can manage multiple businesses and create workers
   WORKER // Can only access assigned business
 }

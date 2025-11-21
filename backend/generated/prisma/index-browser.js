@@ -151,6 +151,7 @@ exports.Prisma.NullsOrder = {
 };
 exports.UserRole = exports.$Enums.UserRole = {
   SUPER_ADMIN: 'SUPER_ADMIN',
+  MANAGER: 'MANAGER',
   BUSINESS_ADMIN: 'BUSINESS_ADMIN',
   WORKER: 'WORKER'
 };
