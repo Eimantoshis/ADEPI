@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 
 .env
+
+/generated/prisma
+
+backend/prisma/migrations/
+
