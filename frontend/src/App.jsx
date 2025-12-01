@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import LoginPage from './pages/login/LoginPage.jsx';
-import HomePage from './pages/homepages/HomePage.jsx';
+import OwnerHomePage from './pages/homepages/OwnerHomePage.jsx';
+import ManagerHomePage from './pages/homepages/ManagerHomePage.jsx';
+import StaffHomePage from './pages/homepages/StaffHomePage.jsx';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -34,7 +36,23 @@ function App() {
     return <div>Loading...</div>;
   }
 
-  return user ? <HomePage user={user} setUser={setUser} /> : <LoginPage setUser={setUser} />;
+  if (user) {
+    switch (user.role) {
+      case 'SUPER_ADMIN':
+          return <OwnerHomePage user={user} setUser={setUser} />;
+      case 'BUSINESS_ADMIN':
+          return <OwnerHomePage user={user} setUser={setUser} />;
+      case 'MANAGER':
+          return <ManagerHomePage user={user} setUser={setUser} />;
+      case 'WORKER':
+          return <StaffHomePage user={user} setUser={setUser} />;
+      default:
+          return <LoginPage setUser={setUser} />;
+    }
+  } else {
+      return <LoginPage setUser={setUser} />;
+  }
+
 }
 
 export default App;
