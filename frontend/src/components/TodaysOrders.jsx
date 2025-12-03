@@ -1,16 +1,16 @@
 export function TodaysOrders() {
     return (
         <div className="w-full">
-            <table className="min-w-full table-auto border-collapse">
+            <table className="min-w-full table-auto border-2">
                 <thead>
-                    <tr className="bg-blue-500 text-white">
+                    <tr className="text-black">
                         <th colSpan="2" className="py-2 px-4 text-center text-sm">Today's Orders</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr className="border-t border-gray-300">
-                        <td className="py-1 px-3 text-sm">Finished: 15</td>
-                        <td className="py-1 px-3 text-sm">Active: 7</td>
+                    <tr className="border-t-2">
+                        <td className="py-1 px-3 text-sm border-r-2 w-1/2">Finished: 15</td>
+                        <td className="py-1 px-3 text-sm w-1/2">Active: 7</td>
                     </tr>
                 </tbody>
             </table>

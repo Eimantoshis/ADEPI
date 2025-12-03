@@ -86,7 +86,7 @@ function OwnerHomePage({ user, setUser }) {
         </div>
         )}
 
-      <div className="flex space-x-4">
+      <div className="flex space-x-15 mx-4">
             <div className="w-1/3">
                 <TodaysOrders />
             </div>
@@ -98,7 +98,7 @@ function OwnerHomePage({ user, setUser }) {
             </div>
       </div>
 
-      <div className="my-10 w-9/10 mt-10 mx-auto border-t border-gray-300"></div>
+      <div className="my-10 w-9/10 mt-10 mx-auto border-t-5 border-gray-300"></div>
 
       <div className="mt-15 flex flex-wrap justify-center space-y-12">
           <div className="flex space-x-4 justify-center w-full">
