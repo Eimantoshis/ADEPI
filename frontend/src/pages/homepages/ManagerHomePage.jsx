@@ -10,11 +10,13 @@ import discountsImage from '../../images/discounts.png';
 import productsImage from '../../images/products.png';
 
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from "react-router-dom";
 
 function ManagerHomePage({ user, setUser }) {
     const [showLogout, setShowLogout] = useState(false);
     const logoutDropdownRef = useRef(null);
     const userProfileButtonRef = useRef(null);
+    const navigate = useNavigate();
 
     // Open logout dropdown when clicked on user name and surname
     const handleUsernameClick = () => {
@@ -85,7 +87,7 @@ function ManagerHomePage({ user, setUser }) {
         </div>
         )}
 
-      <div className="flex space-x-4">
+      <div className="flex space-x-15 mx-4">
             <div className="w-1/3">
                 <TodaysOrders />
             </div>
@@ -97,7 +99,7 @@ function ManagerHomePage({ user, setUser }) {
             </div>
       </div>
 
-      <div className="my-10 w-9/10 mt-10 mx-auto border-t border-gray-300"></div>
+      <div className="my-10 w-9/10 mt-10 mx-auto border-t-5 border-gray-300"></div>
 
       <div className="mt-15 flex flex-wrap justify-center space-y-12">
           <div className="flex space-x-4 justify-center w-full">
@@ -107,7 +109,7 @@ function ManagerHomePage({ user, setUser }) {
 
           <div className="flex space-x-4 justify-center w-full">
               <MainMenuButton text="Discounts" iconImage={discountsImage}/>
-              <MainMenuButton text="Products" iconImage={productsImage}/>
+              <MainMenuButton text="Products" iconImage={productsImage} onClick={() => navigate("/products")}/>
           </div>
       </div>
 
