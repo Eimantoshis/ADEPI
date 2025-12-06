@@ -77,7 +77,6 @@ model User {
   surname          String
   salary           Decimal?    @db.Decimal(12, 4)
   employmentStatus UserStatus
-  permissionLevel  Int
   password         String
   firstLogin       Boolean
 
