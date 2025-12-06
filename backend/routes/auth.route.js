@@ -1,24 +1,28 @@
 import express from 'express';
-import * as authController from '../controllers/auth.controller.js';
+import { 
+    signupSuperAdmin,
+    createUser,
+    checkEmail,
+    setPassword,
+    login,
+    logout,
+    getAllUsers,
+    getAuthUser
+} from '../controllers/auth.controller.js';
 import { protectRoute } from '../middleware/protectRoute.js'; 
 
 const router = express.Router();
 
+router.post('/signup/super-admin', signupSuperAdmin);
 
+router.post("/check-email", checkEmail);
+router.post("/set-password", setPassword);
+router.post("/login", login);
+router.post('/logout', logout);
 
-router.post('/signup/super-admin', authController.signupSuperAdmin);
-router.post('/signup/admin', authController.signupAdmin);
-router.post('/signup/worker', authController.signupWorker);
-router.post('/signup/manager', authController.signupManager);
-
-router.post('/login', authController.login);
-router.post('/logout', authController.logout);
-
-router.get('/super-admins', authController.getAllSuperAdmins);
-router.get('/admins', authController.getAllAdmins);
-router.get('/workers', authController.getAllWorkers);
-router.get('/managers', authController.getAllManagers);
-router.get('/me', protectRoute, authController.getAuthUser);
-
+// Protected routes - require authentication
+router.post('/users', protectRoute, createUser);
+router.get('/users', protectRoute, getAllUsers);
+router.get('/me', protectRoute, getAuthUser);
 
 export default router;

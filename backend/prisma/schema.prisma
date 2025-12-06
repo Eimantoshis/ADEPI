@@ -20,15 +20,17 @@ enum UserRole {
 }
 
 model User {
-  id           Int       @id @default(autoincrement())
-  email        String    @unique
-  username     String    @unique
-  password     String   
-  firstName    String
-  lastName     String
-  phone        String
-  role         UserRole  @default(WORKER)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  lastLoginAt  DateTime?
+  id               String      @id @default(uuid())
+  //business         Business    @relation(fields: [businessId], references: [id])
+  businessId       String?
+  email            String
+  name             String
+  surname          String
+  salary           Decimal?    @db.Decimal(12, 4)
+  //employmentStatus UserStatus
+  permissionLevel  Int
+  password         String
+  firstLogin       Boolean
+  //orders       Order[]
+  //reservations Reservation[]
 }
