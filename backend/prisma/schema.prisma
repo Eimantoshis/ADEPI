@@ -12,7 +12,14 @@ datasource db {
 
 //// ENUMS ////////////////////////////////////////////////////////
 
-enum OrderStatus {
+enum UserRole {
+  SUPER_ADMIN // Can create businesses and business admins
+  MANAGER
+  BUSINESS_ADMIN // Can manage multiple businesses and create workers
+  WORKER
+}
+
+  enum OrderStatus {
   IN_PROGRESS
   CANCELLED
   PAID

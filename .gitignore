@@ -27,5 +27,3 @@ dist-ssr
 
 backend/generated/prisma
 
-backend/prisma/migrations/
-
