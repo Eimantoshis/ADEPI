@@ -11,8 +11,10 @@ import staffImage from '../../images/staff.png';
 import discountsImage from '../../images/discounts.png';
 
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from "react-router-dom";
 
 function OwnerHomePage({ user, setUser }) {
+    const navigate = useNavigate(); 
     const [showLogout, setShowLogout] = useState(false);
     const logoutDropdownRef = useRef(null);
     const userProfileButtonRef = useRef(null);
@@ -102,7 +104,7 @@ function OwnerHomePage({ user, setUser }) {
 
       <div className="mt-15 flex flex-wrap justify-center space-y-12">
           <div className="flex space-x-4 justify-center w-full">
-              <MainMenuButton text="Orders" iconImage={ordersImage}/>
+              <MainMenuButton text="Orders" iconImage={ordersImage} onClick={() => navigate("/orders")}/>
               <MainMenuButton text="Reservations" iconImage={reservationsImage}/>
               <MainMenuButton text="Taxes" iconImage={taxImage}/>
           </div>

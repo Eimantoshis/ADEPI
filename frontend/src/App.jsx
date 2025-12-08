@@ -12,6 +12,10 @@ import StaffHomePage from './pages/homepages/StaffHomePage.jsx';
 import ProductsMainPage from './pages/products/ProductsMainPage.jsx';
 import ProductCreationPage from './pages/products/ProductCreationPage.jsx';
 
+// Order pages
+import OrderMainPage from './pages/orders/Orders.jsx';
+import OrderCreationPage from './pages/orders/OrderCreationPage.jsx';
+
 function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -71,7 +75,11 @@ function App() {
 
         {/* STAFF ROUTES */}
         {user?.role === "WORKER" && (
+          <>
           <Route path="/" element={<StaffHomePage user={user} setUser={setUser} />} />
+          <Route path="/orders" element={<OrderMainPage user={user} setUser={setUser} />} />
+          <Route path="/orders/create" element={<OrderCreationPage user={user} setUser={setUser} />} />
+          </>
         )}
 
         {/* MANAGER ROUTES */}
@@ -81,21 +89,29 @@ function App() {
             <Route path="/products" element={<ProductsMainPage user={user} />} />
             <Route path="/products/add" element={<ProductCreationPage user={user} />} />
             <Route path="/products/1" element={<ProductCreationPage user={user} />} />
+            <Route path="/orders" element={<OrderMainPage user={user} setUser={setUser} />} />
+            <Route path="/orders/create" element={<OrderCreationPage user={user} setUser={setUser} />} />
           </>
         )}
 
         {/* OWNER ROUTES */}
         {user?.role === "BUSINESS_ADMIN" && (
+          <>
+          <Route path="/orders" element={<OrderMainPage user={user} setUser={setUser} />} />
           <Route path="/" element={<OwnerHomePage user={user} setUser={setUser} />} />
+          <Route path="/orders/create" element={<OrderCreationPage user={user} setUser={setUser} />} />
+          </>
         )}
 
         {/* SUPER ADMIN ROUTES */}
         {user?.role === "SUPER_ADMIN" && (
           <>
+            <Route path="/orders" element={<OrderMainPage user={user} setUser={setUser} />} />
             <Route path="/" element={<ManagerHomePage user={user} setUser={setUser} />} />
             <Route path="/products" element={<ProductsMainPage user={user} />} />
             <Route path="/products/add" element={<ProductCreationPage user={user} />} />
             <Route path="/products/1" element={<ProductCreationPage user={user} />} />
+            <Route path="/orders/create" element={<OrderCreationPage user={user} setUser={setUser} />} />
           </>
         )}
 
