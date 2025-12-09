@@ -9,7 +9,7 @@ const LoginPage = ({ setUser }) => {
     });
     const [error, setError] = useState("");
 
-    // Step 1: Check email
+    // Check email
     const handleEmailSubmit = async (e) => {
         e.preventDefault();
         setError("");
@@ -40,7 +40,7 @@ const LoginPage = ({ setUser }) => {
         }
     };
 
-    // Step 2a: Set password for first login
+    // Set password for first login
     const handleSetPassword = async (e) => {
         e.preventDefault();
         setError("");
@@ -76,7 +76,7 @@ const LoginPage = ({ setUser }) => {
         }
     };
 
-    // Step 2b: Regular login
+    // Regular login
     const handleLogin = async (e) => {
         e.preventDefault();
         setError("");
@@ -118,16 +118,17 @@ const LoginPage = ({ setUser }) => {
 
     return (
         <div className="flex flex-col justify-center items-center h-screen">
-            {error && (
-                <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
-                    {error}
-                </div>
-            )}
-
-            {/* Step 1: Email Input */}
+            {/* Email Input */}
             {step === "email" && (
-                <form onSubmit={handleEmailSubmit} className="flex flex-col space-y-4">
+                <form onSubmit={handleEmailSubmit} className="flex flex-col space-y-4 w-64">
                     <h2 className="text-2xl font-bold text-black mb-4">Login</h2>
+                    
+                    {error && (
+                        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+                            {error}
+                        </div>
+                    )}
+
                     <div className="flex flex-col items-start">
                         <label className="text-black mb-1">Email</label>
                         <input
@@ -136,7 +137,7 @@ const LoginPage = ({ setUser }) => {
                             value={email}
                             type="email"
                             required
-                            className="bg-gray-500 text-white px-3 py-3 rounded w-64"
+                            className="bg-gray-500 text-white px-3 py-3 rounded w-full"
                         />
                     </div>
                     <button
@@ -148,19 +149,25 @@ const LoginPage = ({ setUser }) => {
                 </form>
             )}
 
-            {/* Step 2a: First Login - Set Password */}
+            {/* First Login - Set Password */}
             {step === "firstLogin" && (
-                <form onSubmit={handleSetPassword} className="flex flex-col space-y-4">
-                    <h2 className="text-2xl font-bold text-black mb-4">Set Your Password</h2>
-                    <p className="text-gray-600 mb-4">Welcome! Please create a password for your account.</p>
+                <form onSubmit={handleSetPassword} className="flex flex-col space-y-4 w-80">
+                    <h2 className="text-2xl font-bold text-black mb-2">Set Your Password</h2>
+                    <p className="text-gray-600 mb-2">Welcome! Please create a password for your account.</p>
                     
+                    {error && (
+                        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+                            {error}
+                        </div>
+                    )}
+
                     <div className="flex flex-col items-start">
                         <label className="text-black mb-1">Email</label>
                         <input
                             type="email"
                             value={email}
                             disabled
-                            className="bg-gray-300 text-gray-600 px-3 py-3 rounded w-64"
+                            className="bg-gray-300 text-gray-600 px-3 py-3 rounded w-full"
                         />
                     </div>
 
@@ -173,7 +180,7 @@ const LoginPage = ({ setUser }) => {
                             type="password"
                             required
                             minLength={6}
-                            className="bg-gray-500 text-white px-3 py-3 rounded w-64"
+                            className="bg-gray-500 text-white px-3 py-3 rounded w-full"
                         />
                     </div>
 
@@ -186,7 +193,7 @@ const LoginPage = ({ setUser }) => {
                             type="password"
                             required
                             minLength={6}
-                            className="bg-gray-500 text-white px-3 py-3 rounded w-64"
+                            className="bg-gray-500 text-white px-3 py-3 rounded w-full"
                         />
                     </div>
 
@@ -208,18 +215,24 @@ const LoginPage = ({ setUser }) => {
                 </form>
             )}
 
-            {/* Step 2b: Regular Login */}
+            {/* Regular Login */}
             {step === "login" && (
-                <form onSubmit={handleLogin} className="flex flex-col space-y-4">
+                <form onSubmit={handleLogin} className="flex flex-col space-y-4 w-64">
                     <h2 className="text-2xl font-bold text-black mb-4">Login</h2>
                     
+                    {error && (
+                        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+                            {error}
+                        </div>
+                    )}
+
                     <div className="flex flex-col items-start">
                         <label className="text-black mb-1">Email</label>
                         <input
                             type="email"
                             value={email}
                             disabled
-                            className="bg-gray-300 text-gray-600 px-3 py-3 rounded w-64"
+                            className="bg-gray-300 text-gray-600 px-3 py-3 rounded w-full"
                         />
                     </div>
 
@@ -231,7 +244,7 @@ const LoginPage = ({ setUser }) => {
                             value={formData.password}
                             type="password"
                             required
-                            className="bg-gray-500 text-white px-3 py-3 rounded w-64"
+                            className="bg-gray-500 text-white px-3 py-3 rounded w-full"
                         />
                     </div>
 

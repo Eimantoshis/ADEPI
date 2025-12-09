@@ -1,51 +1,67 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, ArrowLeft } from 'lucide-react';
+import { User, ArrowLeft, AlertCircle, CheckCircle, X } from 'lucide-react';
+import { BackButton } from '../components/BackButton';
 
 function Staff({ user }) {
     const navigate = useNavigate();
     const [employees, setEmployees] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [actionLoading, setActionLoading] = useState(false);
     
     const [showModal, setShowModal] = useState(false);
+    const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+    const [confirmAction, setConfirmAction] = useState(null);
+    const [showSuccessPopup, setShowSuccessPopup] = useState(false);
+    const [successMessage, setSuccessMessage] = useState('');
+    
     const [editingEmployee, setEditingEmployee] = useState(null);
     const [formData, setFormData] = useState({
         name: '',
         surname: '',
         email: '',
         salary: '',
-        permissionLevel: ''
+        role: ''
     });
 
-    // Determine page title and default permission level based on user
+    // Determine page title and default role based on user
     const getPageConfig = () => {
-        if (user.permissionLevel === 100) {
+        if (user.role === 'SUPER_ADMIN') {
             return {
                 title: 'Business Owners',
                 buttonText: 'Create New Owner',
-                defaultPermission: '50'
+                defaultRole: 'BUSINESS_ADMIN'
             };
-        } else if (user.permissionLevel === 50) {
+        } else if (user.role === 'BUSINESS_ADMIN') {
             return {
                 title: 'Employees',
                 buttonText: 'Create New Employee',
-                defaultPermission: '10'
+                defaultRole: 'WORKER'
             };
         }
         return {
             title: 'Staff',
             buttonText: 'Create New Staff',
-            defaultPermission: '10'
+            defaultRole: 'WORKER'
         };
     };
 
     const pageConfig = getPageConfig();
 
-
     useEffect(() => {
         fetchEmployees();
     }, []);
+
+    // Auto-hide success popup after 3 seconds
+    useEffect(() => {
+        if (showSuccessPopup) {
+            const timer = setTimeout(() => {
+                setShowSuccessPopup(false);
+            }, 3000);
+            return () => clearTimeout(timer);
+        }
+    }, [showSuccessPopup]);
 
     const fetchEmployees = async () => {
         try {
@@ -68,6 +84,11 @@ function Staff({ user }) {
         }
     };
 
+    const showSuccess = (message) => {
+        setSuccessMessage(message);
+        setShowSuccessPopup(true);
+    };
+
     const handleCreateNew = () => {
         setError('');
         setEditingEmployee(null);
@@ -76,7 +97,7 @@ function Staff({ user }) {
             surname: '',
             email: '',
             salary: '',
-            permissionLevel: pageConfig.defaultPermission
+            role: pageConfig.defaultRole
         });
         setShowModal(true);
     };
@@ -89,7 +110,7 @@ function Staff({ user }) {
             surname: employee.surname,
             email: employee.email,
             salary: employee.salary ? employee.salary.toString() : '',
-            permissionLevel: employee.permissionLevel.toString()
+            role: employee.role
         });
         setShowModal(true);
     };
@@ -100,11 +121,35 @@ function Staff({ user }) {
 
     const handleSave = async () => {
         setError('');
+        setActionLoading(true);
         
         try {
             if (editingEmployee) {
-                setError('Update functionality not yet implemented');
-                return;
+                // Update existing user
+                const res = await fetch(`/api/auth/users/${editingEmployee.id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        name: formData.name,
+                        surname: formData.surname,
+                        email: formData.email,
+                        salary: formData.salary ? parseFloat(formData.salary) : null,
+                        role: formData.role
+                    })
+                });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    throw new Error(data.error || 'Failed to update user');
+                }
+
+                await fetchEmployees();
+                setShowModal(false);
+                showSuccess('User updated successfully');
             } else {
                 // Create new user
                 const res = await fetch('/api/auth/users', {
@@ -118,8 +163,8 @@ function Staff({ user }) {
                         name: formData.name,
                         surname: formData.surname,
                         salary: formData.salary ? parseFloat(formData.salary) : null,
-                        permissionLevel: parseInt(formData.permissionLevel),
-                        businessId: user.permissionLevel === 100 ? null : user.businessId
+                        role: formData.role,
+                        businessId: user.role === 'SUPER_ADMIN' ? null : user.businessId
                     })
                 });
 
@@ -131,52 +176,127 @@ function Staff({ user }) {
 
                 await fetchEmployees();
                 setShowModal(false);
+                showSuccess('User created successfully');
             }
         } catch (error) {
             setError(error.message || 'Failed to save user');
+        } finally {
+            setActionLoading(false);
         }
     };
 
-    const handleDelete = async () => {
+    const handleDeleteClick = () => {
         if (!editingEmployee) return;
+        setConfirmAction({
+            type: 'delete',
+            title: 'Delete User',
+            message: `Are you sure you want to delete ${editingEmployee.name} ${editingEmployee.surname}? This action cannot be undone.`,
+            confirmText: 'Delete',
+            onConfirm: performDelete
+        });
+        setShowConfirmDialog(true);
+    };
+
+    const performDelete = async () => {
+        setShowConfirmDialog(false);
         setError('');
+        setActionLoading(true);
+        
         try {
-            setError('Delete functionality not yet implemented');
+            const res = await fetch(`/api/auth/users/${editingEmployee.id}`, {
+                method: 'DELETE',
+                credentials: 'include'
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.error || 'Failed to delete user');
+            }
+
+            await fetchEmployees();
+            setShowModal(false);
+            showSuccess('User deleted successfully');
         } catch (error) {
             setError(error.message || 'Failed to delete user');
+        } finally {
+            setActionLoading(false);
         }
     };
 
-    const handleResetPassword = async () => {
+    const handleResetPasswordClick = () => {
         if (!editingEmployee) return;
+        setConfirmAction({
+            type: 'reset',
+            title: 'Reset Password',
+            message: `Are you sure you want to reset the password for ${editingEmployee.name} ${editingEmployee.surname}? They will need to set a new password on their next login.`,
+            confirmText: 'Reset Password',
+            onConfirm: performResetPassword
+        });
+        setShowConfirmDialog(true);
+    };
+
+    const performResetPassword = async () => {
+        setShowConfirmDialog(false);
         setError('');
+        setActionLoading(true);
+        
         try {
-            setError('Reset password functionality not yet implemented');
+            const res = await fetch(`/api/auth/users/${editingEmployee.id}/reset-password`, {
+                method: 'POST',
+                credentials: 'include'
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.error || 'Failed to reset password');
+            }
+
+            await fetchEmployees();
+            setShowModal(false);
+            showSuccess(data.message || 'Password reset successfully');
         } catch (error) {
             setError(error.message || 'Failed to reset password');
+        } finally {
+            setActionLoading(false);
         }
     };
 
-    const getPermissionLabel = (level) => {
-        if (level >= 50) return 'Owner';
-        if (level >= 30) return 'Manager';
-        if (level >= 10) return 'Worker';
-        return `Level ${level}`;
+    const getRoleLabel = (role) => {
+        const labels = {
+            'SUPER_ADMIN': 'Super Admin',
+            'BUSINESS_ADMIN': 'Business Admin',
+            'MANAGER': 'Manager',
+            'WORKER': 'Worker'
+        };
+        return labels[role] || role;
+    };
+
+    const getAvailableRoles = () => {
+        if (user.role === 'SUPER_ADMIN') {
+            return ['BUSINESS_ADMIN', 'MANAGER', 'WORKER'];
+        } else if (user.role === 'BUSINESS_ADMIN') {
+            return ['MANAGER', 'WORKER'];
+        } else if (user.role === 'MANAGER') {
+            return ['WORKER'];
+        }
+        return [];
     };
 
     return (
         <div className="min-h-screen bg-gray-50 p-8">
             {/* Header */}
             <div className="max-w-4xl mx-auto mb-8">
-                <button 
+                <BackButton
                     onClick={() => navigate('/')}
                     className="flex items-center text-gray-700 hover:text-gray-900 mb-6"
                 >
                     <ArrowLeft className="w-5 h-5 mr-2" />
                     Back
-                </button>
+                </BackButton>
 
-                {error && (
+                {error && !showModal && (
                     <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
                         {error}
                     </div>
@@ -225,13 +345,10 @@ function Staff({ user }) {
                                     </div>
                                     <div className="text-right">
                                         <span className="text-gray-700 font-medium">
-                                            {getPermissionLabel(employee.permissionLevel)}
+                                            {getRoleLabel(employee.role)}
                                         </span>
-                                        <p className="text-gray-500 text-xs">
-                                            Level: {employee.permissionLevel}
-                                        </p>
                                         {employee.salary && (
-                                            <p className="text-gray-500 text-sm">
+                                            <p className="text-gray-500 text-sm mt-1">
                                                 ${parseFloat(employee.salary).toLocaleString()}
                                             </p>
                                         )}
@@ -243,7 +360,7 @@ function Staff({ user }) {
                 )}
             </div>
 
-            {/* Modal */}
+            {/* Edit/Create Modal */}
             {showModal && (
                 <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(180, 180, 180, 0.9)' }}>
                     <div className="bg-gray-200 p-6 max-w-md w-full relative">
@@ -253,6 +370,7 @@ function Staff({ user }) {
                                 setError('');
                             }}
                             className="mb-4 flex items-center text-gray-700 hover:text-gray-900"
+                            disabled={actionLoading}
                         >
                             <ArrowLeft className="w-5 h-5 mr-1" />
                             Back
@@ -279,7 +397,8 @@ function Staff({ user }) {
                                     onChange={handleInputChange}
                                     placeholder="Name"
                                     required
-                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600"
+                                    disabled={actionLoading}
+                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
                                 />
                                 <input
                                     type="text"
@@ -288,7 +407,8 @@ function Staff({ user }) {
                                     onChange={handleInputChange}
                                     placeholder="Surname"
                                     required
-                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600"
+                                    disabled={actionLoading}
+                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
                                 />
                             </div>
                             <div className="grid grid-cols-2 gap-3">
@@ -303,20 +423,24 @@ function Staff({ user }) {
                                         }
                                     }}
                                     placeholder="Salary (optional)"
-                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600"
+                                    disabled={actionLoading}
+                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
                                 />
-                                <input
-                                    type="number"
-                                    name="permissionLevel"
-                                    value={formData.permissionLevel}
+                                <select
+                                    name="role"
+                                    value={formData.role}
                                     onChange={handleInputChange}
-                                    placeholder="Permission Level"
-                                    min="1"
-                                    max={user.permissionLevel - 1}
                                     required
-                                    disabled={editingEmployee}
+                                    disabled={actionLoading}
                                     className="px-3 py-2 border-2 border-black bg-white disabled:bg-gray-300 disabled:text-gray-600 focus:outline-none focus:border-gray-600"
-                                />
+                                >
+                                    <option value="">Select Role</option>
+                                    {getAvailableRoles().map(role => (
+                                        <option key={role} value={role}>
+                                            {getRoleLabel(role)}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
                             <input
                                 type="email"
@@ -325,7 +449,7 @@ function Staff({ user }) {
                                 onChange={handleInputChange}
                                 placeholder="Email"
                                 required
-                                disabled={editingEmployee}
+                                disabled={actionLoading}
                                 className="w-full px-3 py-2 border-2 border-black bg-white disabled:bg-gray-300 disabled:text-gray-600 focus:outline-none focus:border-gray-600"
                             />
                             {!editingEmployee && (
@@ -338,30 +462,108 @@ function Staff({ user }) {
                         <div className="flex gap-3">
                             {editingEmployee && (
                                 <button 
-                                    onClick={handleDelete}
-                                    className="px-5 py-2 bg-red-500 text-white font-medium hover:bg-red-600 transition"
+                                    onClick={handleDeleteClick}
+                                    disabled={actionLoading}
+                                    className="px-5 py-2 bg-red-500 text-white font-medium hover:bg-red-600 transition disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    Delete
+                                    {actionLoading ? 'Deleting...' : 'Delete'}
                                 </button>
                             )}
                             {editingEmployee && (
                                 <button 
-                                    onClick={handleResetPassword}
-                                    className="px-4 py-2 bg-gray-400 text-white font-medium hover:bg-gray-500 transition whitespace-nowrap"
+                                    onClick={handleResetPasswordClick}
+                                    disabled={actionLoading}
+                                    className="px-4 py-2 bg-gray-400 text-white font-medium hover:bg-gray-500 transition whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     Reset Password
                                 </button>
                             )}
                             <button 
                                 onClick={handleSave}
-                                className="ml-auto px-6 py-2 bg-green-500 text-white font-medium hover:bg-green-600 transition"
+                                disabled={actionLoading}
+                                className="ml-auto px-6 py-2 bg-green-500 text-white font-medium hover:bg-green-600 transition disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                {editingEmployee ? 'Update' : 'Create'}
+                                {actionLoading ? 'Saving...' : (editingEmployee ? 'Update' : 'Create')}
                             </button>
                         </div>
                     </div>
                 </div>
             )}
+
+            {/* Confirmation Dialog */}
+            {showConfirmDialog && confirmAction && (
+                <div className="fixed inset-0 flex items-center justify-center p-4 z-[60]" style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}>
+                    <div className="bg-white rounded-lg p-6 max-w-md w-full shadow-xl">
+                        <div className="flex items-center mb-4">
+                            <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center mr-4">
+                                <AlertCircle className="w-6 h-6 text-orange-600" />
+                            </div>
+                            <h3 className="text-xl font-semibold text-gray-900">
+                                {confirmAction.title}
+                            </h3>
+                        </div>
+                        
+                        <p className="text-gray-600 mb-6 ml-16">
+                            {confirmAction.message}
+                        </p>
+                        
+                        <div className="flex justify-end gap-3">
+                            <button
+                                onClick={() => setShowConfirmDialog(false)}
+                                className="px-5 py-2 border-2 border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition rounded"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={confirmAction.onConfirm}
+                                className={`px-5 py-2 font-medium text-white transition rounded ${
+                                    confirmAction.type === 'delete' 
+                                        ? 'bg-red-500 hover:bg-red-600' 
+                                        : 'bg-orange-500 hover:bg-orange-600'
+                                }`}
+                            >
+                                {confirmAction.confirmText}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Success Popup */}
+            {showSuccessPopup && (
+                <div className="fixed top-4 right-4 z-[70] animate-slide-in">
+                    <div className="bg-white rounded-lg shadow-lg border-2 border-green-500 p-4 flex items-center gap-3 min-w-[300px]">
+                        <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
+                            <CheckCircle className="w-6 h-6 text-green-600" />
+                        </div>
+                        <p className="text-gray-800 font-medium flex-1">
+                            {successMessage}
+                        </p>
+                        <button
+                            onClick={() => setShowSuccessPopup(false)}
+                            className="text-gray-400 hover:text-gray-600 transition"
+                        >
+                            <X className="w-5 h-5" />
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            <style jsx>{`
+                @keyframes slide-in {
+                    from {
+                        transform: translateX(100%);
+                        opacity: 0;
+                    }
+                    to {
+                        transform: translateX(0);
+                        opacity: 1;
+                    }
+                }
+                .animate-slide-in {
+                    animation: slide-in 0.3s ease-out;
+                }
+            `}</style>
         </div>
     );
 }

@@ -1,4 +1,4 @@
-import { PrismaClient } from '../generated/prisma/index.js';
+import { PrismaClient } from '../prisma/generated/index.js';
 import jwt from 'jsonwebtoken';
 
 const prisma = new PrismaClient();
@@ -23,7 +23,7 @@ export const protectRoute = async (req, res, next) => {
                 email: true,           
                 name: true,            
                 surname: true,         
-                permissionLevel: true, 
+                role: true, 
                 businessId: true       
             }
         });

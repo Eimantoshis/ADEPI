@@ -76,7 +76,7 @@ function SuperAdminHomePage({ user, setUser }) {
                 </div>
             )}
 
-            <div className="my-10 w-9/10 mt-10 mx-auto border-t-5 border-gray-300"></div>
+        
 
             <div className="mt-15 flex justify-center">
                 <MainMenuButton 

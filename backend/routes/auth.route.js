@@ -7,7 +7,10 @@ import {
     login,
     logout,
     getAllUsers,
-    getAuthUser
+    getAuthUser,
+    updateUser,
+    deleteUser,
+    resetUserPassword
 } from '../controllers/auth.controller.js';
 import { protectRoute } from '../middleware/protectRoute.js'; 
 
@@ -24,5 +27,9 @@ router.post('/logout', logout);
 router.post('/users', protectRoute, createUser);
 router.get('/users', protectRoute, getAllUsers);
 router.get('/me', protectRoute, getAuthUser);
+
+router.put('/users/:id', protectRoute, updateUser);
+router.delete('/users/:id', protectRoute, deleteUser);
+router.post('/users/:id/reset-password', protectRoute, resetUserPassword);
 
 export default router;

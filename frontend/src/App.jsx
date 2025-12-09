@@ -55,12 +55,12 @@ function App() {
         )}
 
         {/* STAFF ROUTES */}
-        {user?.permissionLevel === 10 && (
+        {user?.role === "WORKER" && (
           <Route path="/" element={<StaffHomePage user={user} setUser={setUser} />} />
         )}
 
         {/* MANAGER ROUTES */}
-        {user?.permissionLevel === 30 && (
+        {user?.role === "MANAGER" && (
           <>
             <Route path="/" element={<ManagerHomePage user={user} setUser={setUser} />} />
             <Route path="/products" element={<ProductsMainPage user={user} />} />
@@ -70,7 +70,7 @@ function App() {
         )}
 
         {/* OWNER ROUTES */}
-        {user?.permissionLevel === 50 && (
+        {user?.role === "BUSINESS_ADMIN" && (
           <>
             <Route path="/" element={<OwnerHomePage user={user} setUser={setUser} />} />
             <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
@@ -80,7 +80,7 @@ function App() {
         )}
 
         {/* SUPER ADMIN ROUTES */}
-        {user?.permissionLevel === 100 && (
+        {user?.role === "SUPER_ADMIN" && (
           <>
             <Route path="/" element={<SuperAdminHomePage user={user} setUser={setUser} />} />
             <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
