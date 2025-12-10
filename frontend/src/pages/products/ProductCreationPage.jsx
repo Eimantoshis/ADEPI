@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react";
 
 import { BackButton } from "../../components/BackButton";
 
-function ProductsMainPage({ user }) {
+function ProductCreationPage({ user }) {
     const navigate = useNavigate();
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const dropdownRef = useRef(null);
@@ -268,7 +268,7 @@ function ProductsMainPage({ user }) {
                     className="w-1/10 px-3 py-2 border-2 border-black rounded-none"
                     placeholder="Price*"
                     value={product.price}
-                    onChange={(e) => setProduct({ ...product, price: e.target.value })}
+                    onChange={(e) => setProduct({ ...product, price: e.target.value === "" ? "" : parseFloat(e.target.value) })}
                 />
                 
                 <select onChange={(e) => setProduct({ ...product, taxGroup: e.target.value })} value={product.taxGroup} className="w-12/100 px-3 py-2 border-2 border-black rounded-none">
@@ -424,4 +424,4 @@ function ProductsMainPage({ user }) {
     )
 }
 
-export default ProductsMainPage;
+export default ProductCreationPage;
