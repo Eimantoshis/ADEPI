@@ -1,14 +1,31 @@
-import { PrismaClient } from '../generated/prisma/index.js';
+import { PrismaClient } from '../prisma/generated/index.js';
 import bcrypt from 'bcryptjs';
 import { generateTokenAndSetCookie } from "../lib/utils/generateToken.js";
 
 const prisma = new PrismaClient();
 
+
+const roleHierarchy = {
+    'SUPER_ADMIN': 4,
+    'BUSINESS_ADMIN': 3,
+    'MANAGER': 2,
+    'WORKER': 1
+};
+
+const canManageRole = (userRole, targetRole) => {
+    return roleHierarchy[userRole] > roleHierarchy[targetRole];
+};
+
 export const signupSuperAdmin = async (req, res) => {
     try {
-        const {email, username, password, firstName, lastName, phone} = req.body;
+        const { email, name, surname, password, supAdminKey } = req.body;
 
-        if (!email || !username || !password || !firstName || !lastName || !phone) {
+        // Verify super admin key
+        if (!supAdminKey || supAdminKey !== process.env.SUP_ADMIN_KEY) {
+            return res.status(403).json({ error: "Invalid super admin key" });
+        }
+
+        if (!email || !name || !surname || !password) {
             return res.status(400).json({ error: "All fields are required" });
         }
 
@@ -17,19 +34,12 @@ export const signupSuperAdmin = async (req, res) => {
             return res.status(400).json({ error: "Invalid email format" });
         }
 
-
-        if (username.length < 3) {
-            return res.status(400).json({ error: "Username must be at least 3 characters long" });
-        }
-
-        const usernameRegex = /^[a-zA-Z0-9_-]+$/;
-        if (!usernameRegex.test(username)) {
-            return res.status(400).json({ error: "Username can only contain letters, numbers, underscores, and hyphens" });
-        }
-
-        const existingUser = await prisma.user.findUnique({ where: { username } });
+        // Check if user with this email already exists
+        const existingUser = await prisma.user.findFirst({ 
+            where: { email } 
+        });
         if (existingUser) {
-            return res.status(400).json({ error: "Username already exists" });
+            return res.status(400).json({ error: "Email already exists" });
         }
 
         if (password.length < 6) {
@@ -39,24 +49,19 @@ export const signupSuperAdmin = async (req, res) => {
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
-        const phoneRegex = /^\+[1-9]\d{7,14}$/; 
-        if (!phoneRegex.test(phone)) {
-            return res.status(400).json({ error: "Invalid phone number format. Must start with '+' and contain 8-15 digits." });
-        }
-
         const result = await prisma.$transaction(async (tx) => {
             const superAdmin = await tx.user.create({
                 data: {
                     email,
-                    username,
+                    name,
+                    surname,
                     password: hashedPassword,
-                    firstName,
-                    lastName,
-                    phone,
                     role: 'SUPER_ADMIN',
+                    employmentStatus: 'ACTIVE',
+                    firstLogin: false, // superadmin has password set, so no first login
+                    salary: null
                 }
             });
-
 
             return { superAdmin };
         });
@@ -66,13 +71,12 @@ export const signupSuperAdmin = async (req, res) => {
         res.status(201).json({
             message: "Super Admin created successfully",
             user: {
-                email: result.superAdmin.email,
                 id: result.superAdmin.id,
-                username: result.superAdmin.username,
-                firstName: result.superAdmin.firstName,
-                lastName: result.superAdmin.lastName,
-                phone: result.superAdmin.phone,
-                role: result.superAdmin.role
+                email: result.superAdmin.email,
+                name: result.superAdmin.name,
+                surname: result.superAdmin.surname,
+                role: result.superAdmin.role,
+                firstLogin: result.superAdmin.firstLogin
             }
         });
 
@@ -82,13 +86,22 @@ export const signupSuperAdmin = async (req, res) => {
     }
 };
 
-export const signupAdmin = async (req, res) => {
+export const createUser = async (req, res) => {
     try {
-        const {email, username, password, firstName, lastName, phone} = req.body;
+        const { email, name, surname, salary, role, businessId } = req.body;
+        if (!req.user) {
+            return res.status(401).json({ error: "Unauthorized" });
+        }
 
+        // User can only create users with LOWER role than themselves
+        if (!canManageRole(req.user.role, role)) {
+            return res.status(403).json({ 
+                error: `Forbidden: You can only create users with roles lower than ${req.user.role}` 
+            });
+        }
 
-        if (!email || !username || !password || !firstName || !lastName || !phone) {
-            return res.status(400).json({ error: "All fields are required" });
+        if (!email || !name || !surname || !role) {
+            return res.status(400).json({ error: "Email, name, surname, and role are required" });
         }
 
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -96,77 +109,103 @@ export const signupAdmin = async (req, res) => {
             return res.status(400).json({ error: "Invalid email format" });
         }
 
-        if (username.length < 3) {
-            return res.status(400).json({ error: "Username must be at least 3 characters long" });
-        }
-
-        const usernameRegex = /^[a-zA-Z0-9_-]+$/;
-        if (!usernameRegex.test(username)) {
-            return res.status(400).json({ error: "Username can only contain letters, numbers, underscores, and hyphens" });
-        }
-
-        const existingUser = await prisma.user.findUnique({ where: { username } });
+        const existingUser = await prisma.user.findFirst({ 
+            where: { email } 
+        });
         if (existingUser) {
-            return res.status(400).json({ error: "Username already exists" });
+            return res.status(400).json({ error: "Email already exists" });
         }
 
-        if (password.length < 6) {
-            return res.status(400).json({ error: "Password must be at least 6 characters long" });
-        }
-
-        const salt = await bcrypt.genSalt(10);
-        const hashedPassword = await bcrypt.hash(password, salt);
-
-        const phoneRegex = /^\+[1-9]\d{7,14}$/; 
-        if (!phoneRegex.test(phone)) {
-            return res.status(400).json({ error: "Invalid phone number format. Must start with '+' and contain 8-15 digits." });
+        // Validate role
+        const validRoles = ['SUPER_ADMIN', 'BUSINESS_ADMIN', 'MANAGER', 'WORKER'];
+        if (!validRoles.includes(role)) {
+            return res.status(400).json({ error: "Invalid role" });
         }
 
         const result = await prisma.$transaction(async (tx) => {
-            const admin = await tx.user.create({
+            const newUser = await tx.user.create({
                 data: {
                     email,
-                    username,
-                    password: hashedPassword,
-                    firstName,
-                    lastName,
-                    phone,
-                    role: 'BUSINESS_ADMIN',
+                    name,
+                    surname,
+                    password: "", // Empty password - user must set on first login
+                    role,
+                    employmentStatus: 'ACTIVE',
+                    firstLogin: true, // User needs to set password on first login
+                    salary: salary ? parseFloat(salary) : null,
+                    businessId: businessId || null
                 }
             });
 
-
-            return { admin };
+            return { newUser };
         });
 
-        generateTokenAndSetCookie(result.admin.id, res);
-
         res.status(201).json({
-            message: "Admin created successfully",
+            message: "User created successfully",
             user: {
-                email: result.admin.email,
-                id: result.admin.id,
-                username: result.admin.username,
-                firstName: result.admin.firstName,
-                lastName: result.admin.lastName,
-                phone: result.admin.phone,
-                role: result.admin.role
+                id: result.newUser.id,
+                email: result.newUser.email,
+                name: result.newUser.name,
+                surname: result.newUser.surname,
+                role: result.newUser.role,
+                businessId: result.newUser.businessId,
+                salary: result.newUser.salary,
+                firstLogin: result.newUser.firstLogin
             }
         });
 
     } catch (error) {
-        console.log("Error in signupAdmin controller", error.message);
+        console.log("Error in createUser controller", error.message);
         res.status(500).json({ error: "Internal server error" });
     }
 };
 
-
-export const signupManager = async (req, res) => {
+export const getAllUsers = async (req, res) => {
     try {
-        const {email, username, password, firstName, lastName, phone} = req.body;
+      if (!req.user) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+  
+      const currentUserLevel = roleHierarchy[req.user.role];
+  
+      const users = await prisma.user.findMany({
+        where: {
+          role: {
+            in: Object.keys(roleHierarchy).filter(
+              role => roleHierarchy[role] < currentUserLevel
+            )
+          }
+        },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          surname: true,
+          role: true,
+          businessId: true,
+          salary: true,
+          firstLogin: true
+        }
+      });
+  
+      // Prisma sorts enums alphabetically so we need this
+      const sortedUsers = users.sort((a, b) => 
+        roleHierarchy[b.role] - roleHierarchy[a.role]
+      );
+  
+      res.status(200).json({ users: sortedUsers });
+    } catch (error) {
+      console.log("Error in getAllUsers controller", error.message);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  };
 
-        if (!email || !username || !password || !firstName || !lastName || !phone) {
-            return res.status(400).json({ error: "All fields are required" });
+export const checkEmail = async (req, res) => {
+    try {
+        const { email } = req.body;
+        
+        if (!email) {
+            return res.status(400).json({ error: "Email is required" });
         }
 
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -174,260 +213,101 @@ export const signupManager = async (req, res) => {
             return res.status(400).json({ error: "Invalid email format" });
         }
 
-
-        if (username.length < 3) {
-            return res.status(400).json({ error: "Username must be at least 3 characters long" });
-        }
-
-        const usernameRegex = /^[a-zA-Z0-9_-]+$/;
-        if (!usernameRegex.test(username)) {
-            return res.status(400).json({ error: "Username can only contain letters, numbers, underscores, and hyphens" });
-        }
-
-        const existingUser = await prisma.user.findUnique({ where: { username } });
-        if (existingUser) {
-            return res.status(400).json({ error: "Username already exists" });
-        }
-
-        if (password.length < 6) {
-            return res.status(400).json({ error: "Password must be at least 6 characters long" });
-        }
-
-        const salt = await bcrypt.genSalt(10);
-        const hashedPassword = await bcrypt.hash(password, salt);
-
-        const phoneRegex = /^\+[1-9]\d{7,14}$/; 
-        if (!phoneRegex.test(phone)) {
-            return res.status(400).json({ error: "Invalid phone number format. Must start with '+' and contain 8-15 digits." });
-        }
-
-        const result = await prisma.$transaction(async (tx) => {
-            const manager = await tx.user.create({
-                data: {
-                    email,
-                    username,
-                    password: hashedPassword,
-                    firstName,
-                    lastName,
-                    phone,
-                    role: 'MANAGER',
-                }
-            });
-
-
-            return { manager };
+        const user = await prisma.user.findFirst({
+            where: { email },
         });
 
-        generateTokenAndSetCookie(result.manager.id, res);
+        if (!user) {
+            return res.status(404).json({ error: "No account found with this email" });
+        }
 
-        res.status(201).json({
-            message: "Manager created successfully",
-            user: {
-                email: result.manager.email,
-                id: result.manager.id,
-                username: result.manager.username,
-                firstName: result.manager.firstName,
-                lastName: result.manager.lastName,
-                phone: result.manager.phone,
-                role: result.manager.role
-            }
+        res.status(200).json({
+            firstLogin: user.firstLogin,
+            email: user.email
         });
 
     } catch (error) {
-        console.log("Error in signupManager controller", error.message);
+        console.log("Error in checkEmail controller", error.message);
         res.status(500).json({ error: "Internal server error" });
     }
 };
 
-export const signupWorker = async (req, res) => {
+// Set password for first login
+export const setPassword = async (req, res) => {
     try {
-        const {email, username, password, firstName, lastName, phone} = req.body;
+        const { email, password, confirmPassword } = req.body;
 
-
-        if (!email || !username || !password || !firstName || !lastName || !phone) {
+        if (!email || !password || !confirmPassword) {
             return res.status(400).json({ error: "All fields are required" });
         }
 
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(email)) {
-            return res.status(400).json({ error: "Invalid email format" });
-        }
-
-        if (username.length < 3) {
-            return res.status(400).json({ error: "Username must be at least 3 characters long" });
-        }
-
-        const usernameRegex = /^[a-zA-Z0-9_-]+$/;
-        if (!usernameRegex.test(username)) {
-            return res.status(400).json({ error: "Username can only contain letters, numbers, underscores, and hyphens" });
-        }
-
-        const existingUser = await prisma.user.findUnique({ where: { username } });
-        if (existingUser) {
-            return res.status(400).json({ error: "Username already exists" });
+        if (password !== confirmPassword) {
+            return res.status(400).json({ error: "Passwords do not match" });
         }
 
         if (password.length < 6) {
             return res.status(400).json({ error: "Password must be at least 6 characters long" });
         }
 
+        const user = await prisma.user.findFirst({
+            where: { email },
+        });
+
+        if (!user) {
+            return res.status(404).json({ error: "User not found" });
+        }
+
+        if (!user.firstLogin) {
+            return res.status(400).json({ error: "Password already set" });
+        }
+
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
-        const phoneRegex = /^\+[1-9]\d{7,14}$/; 
-        if (!phoneRegex.test(phone)) {
-            return res.status(400).json({ error: "Invalid phone number format. Must start with '+' and contain 8-15 digits." });
-        }
-
-        const result = await prisma.$transaction(async (tx) => {
-            const worker = await tx.user.create({
-                data: {
-                    email,
-                    username,
-                    password: hashedPassword,
-                    firstName,
-                    lastName,
-                    phone,
-                    role: 'WORKER',
-                }
-            });
-
-
-            return { worker };
-        });
-
-        generateTokenAndSetCookie(result.worker.id, res);
-
-        res.status(201).json({
-            message: "Worker created successfully",
-            user: {
-                email: result.worker.email,
-                id: result.worker.id,
-                username: result.worker.username,
-                firstName: result.worker.firstName,
-                lastName: result.worker.lastName,
-                phone: result.worker.phone,
-                role: result.worker.role
+        await prisma.user.update({
+            where: { id: user.id },
+            data: { 
+                password: hashedPassword,
+                firstLogin: false
             }
         });
 
-    } catch (error) {
-        console.log("Error in signupWorker controller", error.message);
-        res.status(500).json({ error: "Internal server error" });
-    }
-};
+        generateTokenAndSetCookie(user.id, res);
 
-export const getAllSuperAdmins = async (req, res) => {
-    try {
-        const superAdmins = await prisma.user.findMany({
-            where: { role: 'SUPER_ADMIN' },
-            select: {
-                id: true,
-                email: true,
-                username: true,
-                firstName: true,
-                lastName: true,
-                phone: true,
-                createdAt: true,
-                lastLoginAt: true
-            }
+        res.status(200).json({
+            message: "Password set successfully",
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            surname: user.surname,
+            role: user.role,
+            businessId: user.businessId
         });
 
-        res.status(200).json({ superAdmins });
-
     } catch (error) {
-        console.log("Error in getAllSuperAdmins controller", error.message);
-        res.status(500).json({ error: "Internal server error" });
-    }
-};
-
-export const getAllManagers = async (req, res) => {
-    
-    try {
-        const managers = await prisma.user.findMany({
-            where: { role: 'MANAGER' },
-            select: {
-                id: true,
-                email: true,
-                username: true,
-                firstName: true,
-                lastName: true,
-                phone: true,
-                createdAt: true,
-                lastLoginAt: true
-            }
-        });
-
-        res.status(200).json({ managers});
-
-    } catch (error) {
-        console.log("Error in getAllManagers controller", error.message);
-        res.status(500).json({ error: "Internal server error" });
-    }
-};
-
-export const getAllAdmins = async (req, res) => {
-    try {
-        const admins = await prisma.user.findMany({
-            where: { role: 'BUSINESS_ADMIN' },
-            select: {
-                id: true,
-                email: true,
-                username: true,
-                firstName: true,
-                lastName: true,
-                phone: true,
-                createdAt: true,
-                lastLoginAt: true
-            }
-        });
-
-        res.status(200).json({ admins});
-
-    } catch (error) {
-        console.log("Error in getAllAdmins controller", error.message);
-        res.status(500).json({ error: "Internal server error" });
-    }
-};
-
-export const getAllWorkers = async (req, res) => {
-    
-    try {
-        const workers = await prisma.user.findMany({
-            where: { role: 'WORKER' },
-            select: {
-                id: true,
-                email: true,
-                username: true,
-                firstName: true,
-                lastName: true,
-                phone: true,
-                createdAt: true,
-                lastLoginAt: true
-            }
-        });
-
-        res.status(200).json({ workers});
-
-    } catch (error) {
-        console.log("Error in getAllWorkers controller", error.message);
+        console.log("Error in setPassword controller", error.message);
         res.status(500).json({ error: "Internal server error" });
     }
 };
 
 export const login = async (req, res) => {
     try {
-
-        const {username, password } = req.body;
-        if (!username || !password) {
-            return res.status(400).json({ error: "Username and password are required" });
+        const { email, password } = req.body;
+        
+        if (!email || !password) {
+            return res.status(400).json({ error: "Email and password are required" });
         }
-        let user;
-        user = await prisma.user.findUnique({
-            where: { username },
+
+        const user = await prisma.user.findFirst({
+            where: { email },
         });
+
         if (!user) {
             return res.status(400).json({ error: "Invalid credentials" });
+        }
+
+        if (user.firstLogin) {
+            return res.status(400).json({ error: "Please set your password first" });
         }
 
         if (!user.password) {
@@ -439,25 +319,15 @@ export const login = async (req, res) => {
             return res.status(400).json({ error: "Invalid credentials" });
         }
 
-        // Update last login
-        await prisma.user.update({
-            where: { id: user.id },
-            data: { lastLoginAt: new Date() }
-        });
-
         generateTokenAndSetCookie(user.id, res);
-
-        console.log("🍪 Cookie should be set now");
-        console.log("Response headers:", res.getHeaders());
 
         res.status(200).json({
             id: user.id,
             email: user.email,
-            username: user.username,
-            firstName: user.firstName,
-            lastName: user.lastName,
+            name: user.name,
+            surname: user.surname,
             role: user.role,
-            phone: user.phone,
+            businessId: user.businessId
         });
 
     } catch (error) {
@@ -479,26 +349,193 @@ export const logout = async (req, res) => {
 export const getAuthUser = async (req, res) => {
     try {
         const user = await prisma.user.findUnique({
-            where : {id: req.user.id},
+            where: { id: req.user.id },
             select: {
                 id: true,
                 email: true,
-                username: true,
-                firstName: true,
-                lastName: true,
-                phone: true,
+                name: true,
+                surname: true,
                 role: true,
-                createdAt: true,
-                lastLoginAt: true
+                businessId: true
             }
-
-        })
-
+        });
         
         res.status(200).json({ user });
     } catch (error) {
         console.log("Error in getAuthUser controller", error.message);
         res.status(500).json({ error: "Internal server error" });
-        
+    }
+};
+
+export const updateUser = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { name, surname, salary, role, email } = req.body;
+
+        if (!req.user) {
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        const userToUpdate = await prisma.user.findUnique({
+            where: { id }
+        });
+
+        if (!userToUpdate) {
+            return res.status(404).json({ error: "User not found" });
+        }
+
+        // Check if the current user can manage this user's role
+        if (!canManageRole(req.user.role, userToUpdate.role)) {
+            return res.status(403).json({ 
+                error: "Forbidden: You cannot update users with equal or higher roles" 
+            });
+        }
+
+        // If role is being changed, verify they can manage the new role too
+        if (role && role !== userToUpdate.role) {
+            if (!canManageRole(req.user.role, role)) {
+                return res.status(403).json({ 
+                    error: `Forbidden: You cannot assign the role ${role}` 
+                });
+            }
+
+            const validRoles = ['SUPER_ADMIN', 'BUSINESS_ADMIN', 'MANAGER', 'WORKER'];
+            if (!validRoles.includes(role)) {
+                return res.status(400).json({ error: "Invalid role" });
+            }
+        }
+
+        // If email is being changed, validate and check for duplicates
+        if (email && email !== userToUpdate.email) {
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                return res.status(400).json({ error: "Invalid email format" });
+            }
+
+            const existingUser = await prisma.user.findFirst({ 
+                where: { 
+                    email,
+                    id: { not: id } // Exclude current user from duplicate check
+                } 
+            });
+            
+            if (existingUser) {
+                return res.status(400).json({ error: "Email already exists" });
+            }
+        }
+
+        // Build update data
+        const updateData = {};
+        if (name) updateData.name = name;
+        if (surname) updateData.surname = surname;
+        if (salary !== undefined) updateData.salary = salary ? parseFloat(salary) : null;
+        if (role) updateData.role = role;
+        if (email && email !== userToUpdate.email) updateData.email = email;
+
+        const updatedUser = await prisma.user.update({
+            where: { id },
+            data: updateData,
+            select: {
+                id: true,
+                email: true,
+                name: true,
+                surname: true,
+                role: true,
+                businessId: true,
+                salary: true,
+                firstLogin: true
+            }
+        });
+
+        res.status(200).json({
+            message: "User updated successfully",
+            user: updatedUser
+        });
+
+    } catch (error) {
+        console.log("Error in updateUser controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const deleteUser = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!req.user) {
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        // Prevent users from deleting themselves
+        if (req.user.id === id) {
+            return res.status(400).json({ error: "You cannot delete your own account" });
+        }
+        const userToDelete = await prisma.user.findUnique({
+            where: { id }
+        });
+
+        if (!userToDelete) {
+            return res.status(404).json({ error: "User not found" });
+        }
+
+        // Check if the current user can manage this user's role
+        if (!canManageRole(req.user.role, userToDelete.role)) {
+            return res.status(403).json({ 
+                error: "Forbidden: You cannot delete users with equal or higher roles" 
+            });
+        }
+
+        await prisma.user.delete({
+            where: { id }
+        });
+
+        res.status(200).json({
+            message: "User deleted successfully"
+        });
+
+    } catch (error) {
+        console.log("Error in deleteUser controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const resetUserPassword = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!req.user) {
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        const userToReset = await prisma.user.findUnique({
+            where: { id }
+        });
+
+        if (!userToReset) {
+            return res.status(404).json({ error: "User not found" });
+        }
+
+        if (!canManageRole(req.user.role, userToReset.role)) {
+            return res.status(403).json({ 
+                error: "Forbidden: You cannot reset passwords for users with equal or higher roles" 
+            });
+        }
+
+        // Reset password - set to empty and mark as first login
+        await prisma.user.update({
+            where: { id },
+            data: {
+                password: "",
+                firstLogin: true
+            }
+        });
+
+        res.status(200).json({
+            message: "Password reset successfully. User will need to set a new password on next login."
+        });
+
+    } catch (error) {
+        console.log("Error in resetUserPassword controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
     }
 };

@@ -63,61 +63,65 @@ function OwnerHomePage({ user, setUser }) {
             console.log("Logout error:", error.message);
             alert(error.message || "Logout failed");
         }
-
     }
-  return (
-    <div>
-      {/* <p>Your role is: {user.role}</p> */}
-      <div className="flex justify-between items-center p-4">
-          <div className="text-lg font-bold">
-              Home
-          </div>
 
-          <div ref={userProfileButtonRef} onClick={handleUsernameClick} className="cursor-pointer flex items-center space-x-3 text-sm text-gray-700">
-              <div>{user.firstName} {user.lastName}</div>
-              <img
-                  className="h-8 w-8 rounded-full object-cover"
-                  src={profileImage}
-                  alt="User Profile"
-              />
-          </div>
-      </div>
-      {showLogout && (
-        <div ref={logoutDropdownRef} className="absolute right-10 -mt-5 w-30 bg-white shadow-lg rounded-lg p-2 border border-gray-200">
-            <button onClick={handleLogout} className="bg-gray-600 hover:bg-gray-700 active:bg-gray-800 text-white font-semibold px-6 py-2 rounded-full transition">Logout</button>
+    return (
+        <div>
+            <div className="flex justify-between items-center p-4">
+                <div className="text-lg font-bold">
+                    Home
+                </div>
+
+                <div ref={userProfileButtonRef} onClick={handleUsernameClick} className="cursor-pointer flex items-center space-x-3 text-sm text-gray-700">
+                    <div>{user.name} {user.surname}</div>
+                    <img
+                        className="h-8 w-8 rounded-full object-cover"
+                        src={profileImage}
+                        alt="User Profile"
+                    />
+                </div>
+            </div>
+            
+            {showLogout && (
+                <div ref={logoutDropdownRef} className="absolute right-10 -mt-5 w-30 bg-white shadow-lg rounded-lg p-2 border border-gray-200">
+                    <button onClick={handleLogout} className="bg-gray-600 hover:bg-gray-700 active:bg-gray-800 text-white font-semibold px-6 py-2 rounded-full transition">
+                        Logout
+                    </button>
+                </div>
+            )}
+
+            <div className="flex space-x-15 mx-4">
+                <div className="w-1/3">
+                    <TodaysOrders />
+                </div>
+                <div className="w-1/3">
+                    <UpcomingReservations />
+                </div>
+                <div className="w-1/3">
+                    <TodaysSales />
+                </div>
+            </div>
+
+            <div className="my-10 w-9/10 mt-10 mx-auto border-t-5 border-gray-300"></div>
+
+            <div className="mt-15 flex flex-wrap justify-center space-y-12">
+                <div className="flex space-x-4 justify-center w-full">
+                    <MainMenuButton text="Orders" iconImage={ordersImage} onClick={() => navigate("/orders")}/>
+                    <MainMenuButton text="Reservations" iconImage={reservationsImage}/>
+                    <MainMenuButton text="Taxes" iconImage={taxImage}/>
+                </div>
+
+                <div className="flex space-x-4 justify-center w-full">
+                    <MainMenuButton 
+                        text="Staff" 
+                        iconImage={staffImage}
+                        onClick={() => navigate('/staff')}
+                    />
+                    <MainMenuButton text="Discounts" iconImage={discountsImage}/>
+                </div>
+            </div>
         </div>
-        )}
-
-      <div className="flex space-x-15 mx-4">
-            <div className="w-1/3">
-                <TodaysOrders />
-            </div>
-            <div className="w-1/3">
-                <UpcomingReservations />
-            </div>
-            <div className="w-1/3">
-                <TodaysSales />
-            </div>
-      </div>
-
-      <div className="my-10 w-9/10 mt-10 mx-auto border-t-5 border-gray-300"></div>
-
-      <div className="mt-15 flex flex-wrap justify-center space-y-12">
-          <div className="flex space-x-4 justify-center w-full">
-              <MainMenuButton text="Orders" iconImage={ordersImage} onClick={() => navigate("/orders")}/>
-              <MainMenuButton text="Reservations" iconImage={reservationsImage}/>
-              <MainMenuButton text="Taxes" iconImage={taxImage}/>
-          </div>
-
-          <div className="flex space-x-4 justify-center w-full">
-              <MainMenuButton text="Staff" iconImage={staffImage}/>
-              <MainMenuButton text="Discounts" iconImage={discountsImage}/>
-          </div>
-      </div>
-
-
-
-    </div>
-  );
+    );
 }
+
 export default OwnerHomePage;
