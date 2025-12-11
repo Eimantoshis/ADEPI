@@ -84,6 +84,7 @@ function App() {
           <>
           <Route path="/orders" element={<OrderMainPage user={user} setUser={setUser} />} />
           <>
+            <>
             <Route path="/" element={<OwnerHomePage user={user} setUser={setUser} />} />
           <Route path="/orders/create" element={<OrderCreationPage user={user} setUser={setUser} />} />
           </>
