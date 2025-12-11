@@ -162,44 +162,43 @@ export const createUser = async (req, res) => {
 
 export const getAllUsers = async (req, res) => {
     try {
-        if (!req.user) {
-            return res.status(401).json({ error: "Unauthorized" });
+      if (!req.user) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+  
+      const currentUserLevel = roleHierarchy[req.user.role];
+  
+      const users = await prisma.user.findMany({
+        where: {
+          role: {
+            in: Object.keys(roleHierarchy).filter(
+              role => roleHierarchy[role] < currentUserLevel
+            )
+          }
+        },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          surname: true,
+          role: true,
+          businessId: true,
+          salary: true,
+          firstLogin: true
         }
-
-        // Get current user's role hierarchy level
-        const currentUserLevel = roleHierarchy[req.user.role];
-
-        // Only allow users to see users with lower roles
-        const users = await prisma.user.findMany({
-            where: {
-                role: {
-                    in: Object.keys(roleHierarchy).filter(
-                        role => roleHierarchy[role] < currentUserLevel
-                    )
-                }
-            },
-            select: {
-                id: true,
-                email: true,
-                name: true,
-                surname: true,
-                role: true,
-                businessId: true,
-                salary: true,
-                firstLogin: true
-            },
-            orderBy: {
-                role: 'asc' // Sort by role
-            }
-        });
-
-        res.status(200).json({ users });
-
+      });
+  
+      // Prisma sorts enums alphabetically so we need this
+      const sortedUsers = users.sort((a, b) => 
+        roleHierarchy[b.role] - roleHierarchy[a.role]
+      );
+  
+      res.status(200).json({ users: sortedUsers });
     } catch (error) {
-        console.log("Error in getAllUsers controller", error.message);
-        res.status(500).json({ error: "Internal server error" });
+      console.log("Error in getAllUsers controller", error.message);
+      res.status(500).json({ error: "Internal server error" });
     }
-};
+  };
 
 export const checkEmail = async (req, res) => {
     try {
