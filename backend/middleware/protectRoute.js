@@ -1,9 +1,8 @@
-import { PrismaClient } from '../generated/prisma/index.js';
+import { PrismaClient } from '../prisma/generated/index.js';
 import jwt from 'jsonwebtoken';
 
 const prisma = new PrismaClient();
 
-// Basic authentication - protects all routes
 export const protectRoute = async (req, res, next) => {
     try {
 
@@ -20,14 +19,12 @@ export const protectRoute = async (req, res, next) => {
         const user = await prisma.user.findUnique({
             where: { id: decoded.userId },
             select: {
-                id: true,
-                email: true,
-                firstName: true,
-                lastName: true,
-                phone: true,
-                role: true,
-                createdAt: true,
-                lastLoginAt: true
+                id: true,              
+                email: true,           
+                name: true,            
+                surname: true,         
+                role: true, 
+                businessId: true       
             }
         });
 

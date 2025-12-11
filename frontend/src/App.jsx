@@ -3,15 +3,16 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import LoginPage from './pages/login/LoginPage.jsx';
 
-// Home pages
 import OwnerHomePage from './pages/homepages/OwnerHomePage.jsx';
 import ManagerHomePage from './pages/homepages/ManagerHomePage.jsx';
 import StaffHomePage from './pages/homepages/StaffHomePage.jsx';
+import SuperAdminHomePage from './pages/homepages/SuperAdminHomePage.jsx';
 
-// Product pages
 import ProductsMainPage from './pages/products/ProductsMainPage.jsx';
 import ProductCreationPage from './pages/products/ProductCreationPage.jsx';
 import ProductEditPage from './pages/products/ProductEditPage.jsx';
+
+import Staff from './pages/Staff.jsx';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -21,7 +22,7 @@ function App() {
     const checkAuth = async () => {
       try {
         const res = await fetch('/api/auth/me', {
-          credentials: 'include' //includes cookies
+          credentials: 'include'
         });
         
         if (res.ok) {
@@ -45,22 +46,6 @@ function App() {
     return <div className="flex items-center justify-center h-screen text-2xl font-semibold">Loading...</div>;
   }
 
-  // if (user) {
-  //   switch (user.role) {
-  //     case 'SUPER_ADMIN':
-  //         return <ManagerHomePage user={user} setUser={setUser} />;
-  //     case 'BUSINESS_ADMIN':
-  //         return <OwnerHomePage user={user} setUser={setUser} />;
-  //     case 'MANAGER':
-  //         return <ManagerHomePage user={user} setUser={setUser} />;
-  //     case 'WORKER':
-  //         return <StaffHomePage user={user} setUser={setUser} />;
-  //     default:
-  //         return <LoginPage setUser={setUser} />;
-  //   }
-  // } else {
-  //     return <LoginPage setUser={setUser} />;
-  // }
   return (
     <BrowserRouter>
       <Routes>
@@ -81,22 +66,25 @@ function App() {
             <Route path="/" element={<ManagerHomePage user={user} setUser={setUser} />} />
             <Route path="/products" element={<ProductsMainPage user={user} />} />
             <Route path="/products/add" element={<ProductCreationPage user={user} />} />
-            <Route path="/products/1" element={<ProductCreationPage user={user} />} />
+            <Route path="/products/:id" element={<ProductEditPage user={user} />} />
           </>
         )}
 
         {/* OWNER ROUTES */}
         {user?.role === "BUSINESS_ADMIN" && (
-          <Route path="/" element={<OwnerHomePage user={user} setUser={setUser} />} />
+          <>
+            <Route path="/" element={<OwnerHomePage user={user} setUser={setUser} />} />
+            <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
+          </>
+
+          
         )}
 
         {/* SUPER ADMIN ROUTES */}
         {user?.role === "SUPER_ADMIN" && (
           <>
-            <Route path="/" element={<ManagerHomePage user={user} setUser={setUser} />} />
-            <Route path="/products" element={<ProductsMainPage user={user} />} />
-            <Route path="/products/add" element={<ProductCreationPage user={user} />} />
-            <Route path="/products/:id" element={<ProductEditPage user={user} />} />
+            <Route path="/" element={<SuperAdminHomePage user={user} setUser={setUser} />} />
+            <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
           </>
         )}
 
