@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { ProductListCard } from "../../components/ProductListCard";
 import { BackButton } from "../../components/BackButton";
 
-function ProductsMainPage({ user }) {
+function ProductsMainPage() {
     const navigate = useNavigate();
 
     const [error, setError] = useState(null);
@@ -24,7 +24,9 @@ function ProductsMainPage({ user }) {
                     throw new Error(data.error || "Failed to fetch products");
                 }
 
-                setProducts(data.products);
+                const retrievedProducts = data.products;
+                retrievedProducts.sort((a, b) => a.name.localeCompare(b.name));
+                setProducts(retrievedProducts || []);
             } catch (err) {
                 setError(err.message);
             } finally {

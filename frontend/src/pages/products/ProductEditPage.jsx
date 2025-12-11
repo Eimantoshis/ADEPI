@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react";
 
 import { BackButton } from "../../components/BackButton";
 
-function ProductEditPage({ user }) {
+function ProductEditPage() {
     const { id } = useParams();
 
     const [error, setError] = useState(null);
@@ -425,7 +425,7 @@ function ProductEditPage({ user }) {
                         Tax Group*
                     </option>
                     {taxGroups.map((tg) => (
-                        <option key={tg.id} value={tg.id}>{tg.title}</option>
+                        <option key={tg.id} value={tg.id}>{tg.title} - {tg.value}%</option>
                     ))}
                 </select>
             </div>

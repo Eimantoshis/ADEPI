@@ -54,7 +54,9 @@ function Taxes({ user }) {
             }
             
             const data = await res.json();
-            setTaxes(data.taxes || []);
+            const retrievedTaxes = data.taxes;
+            retrievedTaxes.sort((a, b) => a.title.localeCompare(b.title));
+            setTaxes(retrievedTaxes || []);
         } catch (error) {
             console.error('Error fetching taxes:', error);
             setError('Failed to load taxes');

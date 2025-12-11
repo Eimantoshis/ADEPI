@@ -119,7 +119,7 @@ export const updateTax = async (req, res) => {
             return res.status(400).json({ error: "Invalid tax country" });
         }
 
-        if(region !== null || region !== "") {
+        if(region !== null && region !== "") {
             if (!region?.trim() || !textPattern.test(region)) {
                 return res.status(400).json({ error: "Invalid tax region" });
             }
@@ -175,6 +175,15 @@ export const deleteTax = async (req, res) => {
 
         if (!tax) {
             return res.status(404).json({ error: "Tax not found" });
+        }
+
+        const taxInUse = await prisma.product.findFirst({
+            where: { taxRateId: taxId },
+            select: { id: true }
+        });
+
+        if(taxInUse) {
+            return res.status(409).json({ error: "Tax cannot be deleted (in use)" });
         }
 
         await prisma.$transaction(async (tx) => {

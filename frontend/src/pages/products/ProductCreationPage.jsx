@@ -3,11 +3,8 @@ import { useState, useEffect, useRef } from "react";
 
 import { BackButton } from "../../components/BackButton";
 
-function ProductCreationPage({ user }) {
+function ProductCreationPage() {
     const navigate = useNavigate();
-    const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-    const dropdownRef = useRef(null);
-    const buttonRef = useRef(null);
     const varGroupNameInputRef = useRef(null);
 
     const [newGroupName, setNewGroupName] = useState("");
@@ -25,24 +22,6 @@ function ProductCreationPage({ user }) {
     })
 
     const [taxGroups, setTaxGroups] = useState([]);
-
-    // Toggle the dropdown visibility when the > button is clicked
-    const toggleDropdown = (e) => {
-        e.stopPropagation(); // Prevent triggering the disable button action
-        setIsDropdownOpen(!isDropdownOpen);
-    };
-
-    // Handle the "Remove" functionality
-    const handleRemove = () => {
-        // Remove logic goes here
-        setIsDropdownOpen(false);  // Close the dropdown when Remove is clicked
-    };
-
-    // Handle the "Disable" functionality
-    const handleDisable = () => {
-        // Disable logic goes here
-        setIsDropdownOpen(false);  // Close the dropdown when Disable is clicked
-    };
 
     const handleSaveProduct = async () => {
         const productNamePattern = /^(?!\s)[\p{L}0-9&\-_\. ]{2,50}(?<!\s)$/u
@@ -201,22 +180,9 @@ function ProductCreationPage({ user }) {
         }
     };
 
-    // Close the dropdown when clicking outside
     useEffect(() => {
-        const handleClickOutsideDropdown = (event) => {
-            if (
-                dropdownRef.current && !dropdownRef.current.contains(event.target) &&
-                buttonRef.current && !buttonRef.current.contains(event.target)
-            ) {
-                setIsDropdownOpen(false);
-            }
-        };
-        document.addEventListener("click", handleClickOutsideDropdown);
-        
-        // Fetch tax groups from backend
         fetchTaxes();
         
-        return () => document.removeEventListener("click", handleClickOutsideDropdown);
     }, []);
 
     useEffect(() => {
@@ -241,37 +207,19 @@ function ProductCreationPage({ user }) {
                 <div>Product Creation</div>
 
                 <div className="flex space-x-4">
-                    {/* Disable Button */}
+                    {/* Disabled Disable Button */}
                     <div className="relative inline-block text-left">
                         <button
-                            ref={buttonRef}
-                            onClick={handleDisable}
                             disabled
-                            className="bg-red-600 hover:bg-red-700 active:bg-red-800 text-black font-semibold px-6 py-2 rounded-lg transition border-2 border-black flex items-center"
+                            className="bg-gray-600 hover:bg-gray-700 active:bg-gray-800 text-white font-semibold px-6 py-2 rounded-lg transition border-2 border-black flex items-center"
                         >
                             Disable{" "}
                             <span
-                                className="ml-8 cursor-pointer"
-                                onClick={toggleDropdown}
+                                className="ml-8"
                             >
                                 &gt;
                             </span>
-                        </button>   
-
-                        {isDropdownOpen && (
-                            <div
-                                ref={dropdownRef}
-                                className="absolute right-0 mt-2 w-48 bg-white border-2 border-black rounded-lg shadow-lg"
-                            >
-                                <button
-                                    onClick={handleRemove}
-                                    disabled
-                                    className="w-full text-red-600 font-semibold px-4 py-2 text-left bg-white rounded-lg hover:bg-gray-100 transition"
-                                >
-                                    Remove
-                                </button>
-                            </div>
-                        )}
+                        </button>
                     </div>
 
 
@@ -305,7 +253,7 @@ function ProductCreationPage({ user }) {
                         Tax Group*
                     </option>
                     {taxGroups.map((tg) => (
-                        <option key={tg.id} value={tg.id}>{tg.title}</option>
+                        <option key={tg.id} value={tg.id}>{tg.title} - {tg.value}%</option>
                     ))}
                 </select>
             </div>

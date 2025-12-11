@@ -65,9 +65,9 @@ function App() {
         {user?.role === "MANAGER" && (
           <>
             <Route path="/" element={<ManagerHomePage user={user} setUser={setUser} />} />
-            <Route path="/products" element={<ProductsMainPage user={user} />} />
-            <Route path="/products/add" element={<ProductCreationPage user={user} />} />
-            <Route path="/products/:id" element={<ProductEditPage user={user} />} />
+            <Route path="/products" element={<ProductsMainPage />} />
+            <Route path="/products/add" element={<ProductCreationPage />} />
+            <Route path="/products/:id" element={<ProductEditPage />} />
           </>
         )}
 
@@ -76,7 +76,7 @@ function App() {
           <>
             <Route path="/" element={<OwnerHomePage user={user} setUser={setUser} />} />
             <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
-            <Route path="/taxes" element={<Taxes user={user} setUser={setUser} />} />
+            <Route path="/taxes" element={<Taxes user={user} />} />
           </>
 
           
