@@ -9,35 +9,30 @@ function ProductsMainPage({ user }) {
 
     const [error, setError] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [products, setProducts] = useState([
-        { id: "1", name: "Matcha latte", price: 3.45, variations: [1, 2]},
-        { id: "2", name: "Borgir", price: 5, variations: [1, 2]},
-        { id: "3", name: "Mushroom soup", price: 4.2, variations: []},
-        { id: "4", name: "Foot lettuce", price: 15, variations: []}
-    ]) 
+    const [products, setProducts] = useState([]) 
 
     useEffect(() => {
-        // const fetchProducts = async () => {
-        //     try {
-        //         const response = await fetch("/api/products", {
-        //             credentials: "include"
-        //         });
+        const fetchProducts = async () => {
+            try {
+                const response = await fetch("/api/products", {
+                    credentials: "include"
+                });
 
-        //         const data = await response.json();
+                const data = await response.json();
 
-        //         if (!response.ok) {
-        //             throw new Error(data.error || "Failed to fetch products");
-        //         }
+                if (!response.ok) {
+                    throw new Error(data.error || "Failed to fetch products");
+                }
 
-        //         setProducts(data.products);
-        //     } catch (err) {
-        //         setError(err.message);
-        //     } finally {
-        //         setLoading(false);
-        //     }
-        // };
+                setProducts(data.products);
+            } catch (err) {
+                setError(err.message);
+            } finally {
+                setLoading(false);
+            }
+        };
 
-        // fetchProducts();
+        fetchProducts();
     }, []);
 
     return (
@@ -55,7 +50,7 @@ function ProductsMainPage({ user }) {
                     </div>
 
                     {products.map((product) => (
-                        <ProductListCard key={product.id} productName={product.name} hasVariations={product.variations.length > 0} price={product.price.toFixed(2)}
+                        <ProductListCard key={product.id} productName={product.name} hasVariations={product.variationGroups?.length > 0} price={parseFloat(product.price).toFixed(2)}
                             onClick={() => navigate(`/products/${product.id}`)}
                         />
                     ))}

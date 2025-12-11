@@ -12,8 +12,7 @@ const router = express.Router();
 router.use(protectRoute);
 
 // All routes below this line are restricted to managers
-// AFTER TESTING REMOVE SUPER_ADMIN FROM THIS !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-router.use(restrictTo("MANAGER", "SUPER_ADMIN"));
+router.use(restrictTo("MANAGER"));
 
 
 

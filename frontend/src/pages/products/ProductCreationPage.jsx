@@ -19,15 +19,12 @@ function ProductCreationPage({ user }) {
         name: "",
         description: "",
         price: "",
-        taxGroup: "",
+        taxRateId: "",
         status: "AVAILABLE",
         variationGroups: []
     })
 
-    const [taxGroups, setTaxGroups] = useState([
-        { id: "tax1", name: "Tax Group 1 - 20%" },
-        { id: "tax2", name: "Tax Group 2 - 21%" }
-    ]);
+    const [taxGroups, setTaxGroups] = useState([]);
 
     // Toggle the dropdown visibility when the > button is clicked
     const toggleDropdown = (e) => {
@@ -51,7 +48,7 @@ function ProductCreationPage({ user }) {
         const productNamePattern = /^(?!\s)[\p{L}0-9&\-_\. ]{2,50}(?<!\s)$/u
         const descriptionPattern = /^(?!\s)[\p{L}0-9 .,!?'"()&-]{0,500}(?<!\s)$/u;
 
-        if (!product.name.trim() || !product.price || !product.taxGroup) {
+        if (!product.name.trim() || !product.price || !product.taxRateId) {
             alert("Please fill in all required fields!");
             return;
         }
@@ -92,7 +89,6 @@ function ProductCreationPage({ user }) {
                 return;
             }
 
-            console.log("Product created:", data.product);
             navigate(-1);
         } catch (err) {
             console.error("Error:", err);
@@ -187,6 +183,24 @@ function ProductCreationPage({ user }) {
         }));
     };
 
+    const fetchTaxes = async () => {
+        try {
+            const res = await fetch('/api/taxes', {
+                credentials: 'include'
+            });
+            
+            if (!res.ok) {
+                throw new Error('Failed to fetch taxes');
+            }
+            
+            const data = await res.json();
+            setTaxGroups(data.taxes || []);
+        } catch (error) {
+            console.error('Error fetching taxes:', error);
+            alert(error);
+        }
+    };
+
     // Close the dropdown when clicking outside
     useEffect(() => {
         const handleClickOutsideDropdown = (event) => {
@@ -200,10 +214,7 @@ function ProductCreationPage({ user }) {
         document.addEventListener("click", handleClickOutsideDropdown);
         
         // Fetch tax groups from backend
-        // fetch("/api/tax-groups")
-        //     .then(res => res.json())
-        //     .then(data => setTaxGroups(data))
-        //     .catch(err => console.error("Failed to load tax groups", err));
+        fetchTaxes();
         
         return () => document.removeEventListener("click", handleClickOutsideDropdown);
     }, []);
@@ -230,10 +241,6 @@ function ProductCreationPage({ user }) {
                 <div>Product Creation</div>
 
                 <div className="flex space-x-4">
-                    {/* <button className="bg-red-600 hover:bg-red-700 active:bg-red-800 text-black font-semibold px-6 py-2 rounded-lg transition border-2 border-black">
-                        Disable &gt;
-                    </button> */}
-
                     {/* Disable Button */}
                     <div className="relative inline-block text-left">
                         <button
@@ -293,12 +300,12 @@ function ProductCreationPage({ user }) {
                     onChange={(e) => setProduct({ ...product, price: e.target.value === "" ? "" : parseFloat(e.target.value) })}
                 />
                 
-                <select onChange={(e) => setProduct({ ...product, taxGroup: e.target.value })} value={product.taxGroup} className="w-12/100 px-3 py-2 border-2 border-black rounded-none">
+                <select onChange={(e) => setProduct({ ...product, taxRateId: e.target.value })} value={product.taxRateId} className="w-12/100 px-3 py-2 border-2 border-black rounded-none">
                     <option value="" disabled hidden>
                         Tax Group*
                     </option>
                     {taxGroups.map((tg) => (
-                        <option key={tg.id} value={tg.id}>{tg.name}</option>
+                        <option key={tg.id} value={tg.id}>{tg.title}</option>
                     ))}
                 </select>
             </div>
@@ -315,7 +322,7 @@ function ProductCreationPage({ user }) {
 
 
             <div className="px-10">
-                {product.variationGroups.map((group, groupIndex) => (
+                {product.variationGroups && product.variationGroups.map((group, groupIndex) => (
                     <div key={groupIndex} className="bg-gray-300 p-6 relative rounded-none w-full relative mb-5 px-10">
                     
                         {/* Top-right red X */}
@@ -358,7 +365,7 @@ function ProductCreationPage({ user }) {
 
                                 <input
                                     type="text"
-                                    placeholder="Variation1*"
+                                    placeholder="Variation*"
                                     className="flex-1 px-3 py-2 bg-white text-black border-2 border-black rounded-none focus:outline-none"
                                     value={newVariationInputs[groupIndex]?.name || ""}
                                     onChange={(e) => setNewVariationInputs((prev) => ({
@@ -386,10 +393,6 @@ function ProductCreationPage({ user }) {
                                     }))}
                                 />
                                 
-                                {/* X button after second input */}
-                                {/* <button className="text-red-600 font-bold text-5xl hover:text-red-700 align-middle -mt-3">
-                                    &times;
-                                </button> */}
                             </div>
                         </div>
                         

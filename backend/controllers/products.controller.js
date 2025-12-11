@@ -1,4 +1,4 @@
-import { PrismaClient } from '../generated/prisma/index.js';
+import { PrismaClient } from '../prisma/generated/index.js';
 
 const prisma = new PrismaClient();
 
@@ -50,7 +50,7 @@ export const getProductById = async (req, res) => {
 
 export const createProduct = async (req, res) => {
     try {
-        const { name, description, price, taxGroup, status, variationGroups } = req.body;
+        const { name, description, price, taxRateId, status, variationGroups } = req.body;
 
         // Validate product name
         const namePattern = /^(?!\s)[\p{L}0-9&\-_\. ]{2,50}(?<!\s)$/u;
@@ -77,8 +77,8 @@ export const createProduct = async (req, res) => {
             return res.status(400).json({ error: "Invalid product status" });
         }
 
-        // Validate taxGroup (must exist)
-        const taxRateExists = await prisma.taxRate.findUnique({ where: { id: taxGroup } });
+        // Validate taxRateId (must exist)
+        const taxRateExists = await prisma.taxRate.findUnique({ where: { id: taxRateId } });
         if (!taxRateExists) {
             return res.status(400).json({ error: "Invalid tax group" });
         }
@@ -109,7 +109,7 @@ export const createProduct = async (req, res) => {
                     name,
                     description,
                     price: parseFloat(price),
-                    taxRateId: taxGroup,
+                    taxRateId: taxRateId,
                     status,
                     businessId,
 
@@ -125,21 +125,6 @@ export const createProduct = async (req, res) => {
                             }
                         }))
                     }
-
-                    // variationGroups: (variationGroups || []).map(group => {
-                    //   const vgData = { group: group.groupName };
-                                    
-                    //   if (group.variations?.length) {
-                    //     vgData.variations = {
-                    //       create: group.variations.map(v => ({
-                    //         option: v.variationName,
-                    //         priceModifier: v.priceModifier
-                    //       }))
-                    //     };
-                    //   }
-                
-                    //   return vgData;
-                    // })
                 },
                 include: {
                     variationGroups: {
@@ -160,7 +145,7 @@ export const createProduct = async (req, res) => {
 export const updateProduct = async (req, res) => {
     try {
         const { productId } = req.params;
-        const { name, description, price, taxGroup, status, variationGroups } = req.body;
+        const { name, description, price, taxRateId, status, variationGroups } = req.body;
 
         const product = await prisma.product.findUnique({
             where: { id: productId },
@@ -203,8 +188,8 @@ export const updateProduct = async (req, res) => {
             return res.status(400).json({ error: "Invalid product status" });
         }
 
-        // Validate taxGroup (must exist)
-        const taxRateExists = await prisma.taxRate.findUnique({ where: { id: taxGroup } });
+        // Validate taxRateId (must exist)
+        const taxRateExists = await prisma.taxRate.findUnique({ where: { id: taxRateId } });
         if (!taxRateExists) {
             return res.status(400).json({ error: "Invalid tax group" });
         }
@@ -212,13 +197,13 @@ export const updateProduct = async (req, res) => {
         // Validate variation groups
         for (let group of variationGroups || []) {
             const groupPattern = /^(?!\s)[\p{L}0-9 \-_&]{1,30}(?<!\s)$/u;
-            if (!group.groupName?.trim() || !groupPattern.test(group.groupName)) {
+            if (!group.group?.trim() || !groupPattern.test(group.group)) {
                 return res.status(400).json({ error: "Invalid variation group name" });
             }
 
             for (let variation of group.variations || []) {
                 const varPattern = /^(?!\s)[\p{L}0-9 \-_&]{1,30}(?<!\s)$/u;
-                if (!variation.variationName?.trim() || !varPattern.test(variation.variationName)) {
+                if (!variation.option?.trim() || !varPattern.test(variation.option)) {
                     return res.status(400).json({ error: "Invalid variation name" });
                 }
                 if (isNaN(variation.priceModifier)) {
@@ -235,7 +220,7 @@ export const updateProduct = async (req, res) => {
                     name: name ?? product.name,
                     description: description ?? product.description,
                     price: price ?? product.price,
-                    taxRateId: taxGroup ?? product.taxRateId,
+                    taxRateId: taxRateId ?? product.taxRateId,
                     status: status ?? product.status
                 }
                 // include: { variationGroups: { include: { variations: true } } }
@@ -263,10 +248,10 @@ export const updateProduct = async (req, res) => {
                     const newGroup = await tx.productVariationGroup.create({
                         data: {
                             productId: productId,
-                            group: group.groupName,
+                            group: group.group,
                             variations: {
                                 create: group.variations.map(v => ({
-                                    option: v.variationName,
+                                    option: v.option,
                                     priceModifier: v.priceModifier
                                 }))
                             }
@@ -293,7 +278,7 @@ export const updateProduct = async (req, res) => {
                         await tx.productVariation.createMany({
                             data: newVariations.map(v => ({
                                 groupId: group.id,
-                                option: v.variationName,
+                                option: v.option,
                                 priceModifier: v.priceModifier
                             }))
                         });

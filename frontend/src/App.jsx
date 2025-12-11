@@ -13,6 +13,7 @@ import ProductCreationPage from './pages/products/ProductCreationPage.jsx';
 import ProductEditPage from './pages/products/ProductEditPage.jsx';
 
 import Staff from './pages/Staff.jsx';
+import Taxes from './pages/Taxes.jsx';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -75,6 +76,7 @@ function App() {
           <>
             <Route path="/" element={<OwnerHomePage user={user} setUser={setUser} />} />
             <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
+            <Route path="/taxes" element={<Taxes user={user} setUser={setUser} />} />
           </>
 
           

@@ -108,7 +108,7 @@ function OwnerHomePage({ user, setUser }) {
                 <div className="flex space-x-4 justify-center w-full">
                     <MainMenuButton text="Orders" iconImage={ordersImage}/>
                     <MainMenuButton text="Reservations" iconImage={reservationsImage}/>
-                    <MainMenuButton text="Taxes" iconImage={taxImage}/>
+                    <MainMenuButton text="Taxes" iconImage={taxImage} onClick={() => navigate('/taxes')}/>
                 </div>
 
                 <div className="flex space-x-4 justify-center w-full">
