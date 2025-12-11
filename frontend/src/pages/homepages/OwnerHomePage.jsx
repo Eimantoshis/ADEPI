@@ -104,12 +104,21 @@ function OwnerHomePage({ user, setUser }) {
 
             <div className="my-10 w-9/10 mt-10 mx-auto border-t-5 border-gray-300"></div>
 
+<<<<<<< HEAD
                   <div className="mt-15 flex flex-wrap justify-center space-y-12">
                       <div className="flex space-x-4 justify-center w-full">
                           <MainMenuButton text="Orders" iconImage={ordersImage} onClick={() => navigate("/orders")}/>
                           <MainMenuButton text="Reservations" iconImage={reservationsImage}/>
                           <MainMenuButton text="Taxes" iconImage={taxImage}/>
                       </div>
+=======
+            <div className="mt-15 flex flex-wrap justify-center space-y-12">
+                <div className="flex space-x-4 justify-center w-full">
+                    <MainMenuButton text="Orders" iconImage={ordersImage}/>
+                    <MainMenuButton text="Reservations" iconImage={reservationsImage}/>
+                    <MainMenuButton text="Taxes" iconImage={taxImage} onClick={() => navigate('/taxes')}/>
+                </div>
+>>>>>>> 11daefba7ff08e75cfce7d62eb04585e530431ea
 
                 <div className="flex space-x-4 justify-center w-full">
                     <MainMenuButton 
