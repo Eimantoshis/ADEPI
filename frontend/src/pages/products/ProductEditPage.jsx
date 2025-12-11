@@ -6,6 +6,9 @@ import { BackButton } from "../../components/BackButton";
 function ProductEditPage({ user }) {
     const { id } = useParams();
 
+    const [error, setError] = useState(null);
+    const [loading, setLoading] = useState(true);
+
     const navigate = useNavigate();
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const dropdownRef = useRef(null);
@@ -22,6 +25,7 @@ function ProductEditPage({ user }) {
         description: "",
         price: 3.45,
         taxGroup: "tax1",
+        status: "AVAILABLE",
         variationGroups: [
             { groupName: "Pienas", variations: [
                 { variationName: "Veganiškas", priceModifier: 1.2 },
@@ -42,18 +46,106 @@ function ProductEditPage({ user }) {
     };
 
     // Handle the "Remove" functionality
-    const handleRemove = () => {
-        // Remove logic goes here
+    const handleRemove = async () => {
+        setProduct((prev) => ({
+            ...prev,
+            status: "REMOVED"
+        }));
+
+        try {
+            const response = await fetch(`/api/products/${id}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                credentials: "include", // important for cookies
+                body: JSON.stringify(product)
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                alert(data.error || "Failed to make product state REMOVED");
+                return;
+            }
+
+            console.log("Product state changed to REMOVED:", data.product);
+            navigate(-1);
+        } catch (err) {
+            console.error("Error:", err);
+        }
+        
+
         setIsDropdownOpen(false);  // Close the dropdown when Remove is clicked
     };
 
     // Handle the "Disable" functionality
-    const handleDisable = () => {
-        // Disable logic goes here
+    const handleDisable = async () => {
+        setProduct((prev) => ({
+            ...prev,
+            status: "UNAVAILABLE"
+        }));
+
+        try {
+            const response = await fetch(`/api/products/${id}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                credentials: "include", // important for cookies
+                body: JSON.stringify(product)
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                alert(data.error || "Failed to disable product");
+                return;
+            }
+
+            console.log("Product disabled:", data.product);
+            navigate(-1);
+        } catch (err) {
+            console.error("Error:", err);
+        }
+
         setIsDropdownOpen(false);  // Close the dropdown when Disable is clicked
     };
 
-    const handleSaveProduct = () => {
+    // Handle the "Disable" functionality
+    const handleEnable = async () => {
+        setProduct((prev) => ({
+            ...prev,
+            status: "AVAILABLE"
+        }));
+
+        try {
+            const response = await fetch(`/api/products/${id}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                credentials: "include", // important for cookies
+                body: JSON.stringify(product)
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                alert(data.error || "Failed to enable product");
+                return;
+            }
+
+            console.log("Product enabled:", data.product);
+            navigate(-1);
+        } catch (err) {
+            console.error("Error:", err);
+        }
+
+        setIsDropdownOpen(false);  // Close the dropdown when Disable is clicked
+    };
+
+    const handleSaveProduct = async () => {
         const productNamePattern = /^(?!\s)[\p{L}0-9&\-_\. ]{2,50}(?<!\s)$/u
         const descriptionPattern = /^(?!\s)[\p{L}0-9 .,!?'"()&-]{0,500}(?<!\s)$/u;
 
@@ -81,8 +173,28 @@ function ProductEditPage({ user }) {
             }
         }
 
-        console.log(product);
-        navigate(-1);
+        try {
+            const response = await fetch(`/api/products/${id}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                credentials: "include", // important for cookies
+                body: JSON.stringify(product)
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                alert(data.error || "Failed to update product");
+                return;
+            }
+
+            console.log("Product updated:", data.product);
+            navigate(-1);
+        } catch (err) {
+            console.error("Error:", err);
+        }
     }
 
     const closeGroupNameSubmit = () => {
@@ -190,11 +302,34 @@ function ProductEditPage({ user }) {
         //     .then(res => res.json())
         //     .then(data => setTaxGroups(data))
         //     .catch(err => console.error("Failed to load tax groups", err));
-
-        // Fetch the product based on the id
         
         return () => document.removeEventListener("click", handleClickOutsideDropdown);
     }, []);
+
+    useEffect(() => {
+        // const fetchProduct = async () => {
+        //     try {
+        //         const response = await fetch(`/api/products/${id}`, {
+        //             credentials: "include"
+        //         });
+
+        //         const data = await response.json();
+
+        //         if (!response.ok) {
+        //             throw new Error(data.error || "Failed to fetch product");
+        //         }
+
+        //         setProduct(data.product);
+        //     } catch (err) {
+        //         console.error(err);
+        //         setError(err.message);
+        //     } finally {
+        //         setLoading(false);
+        //     }
+        // };
+
+        // fetchProduct();
+    }, [id]);
 
     useEffect(() => {
         if (!showVarGroupNameInput) return;
@@ -210,6 +345,9 @@ function ProductEditPage({ user }) {
         return () => document.removeEventListener("click", handleClickOutsideVarGroupInputPopup);
     }, [showVarGroupNameInput]);
 
+    if (loading) return <div className="flex items-center justify-center h-screen text-2xl font-semibold">Loading products...</div>;
+    if (error) return <p>Error: {error}</p>;
+
     return (
         <div>
             <BackButton />
@@ -218,25 +356,37 @@ function ProductEditPage({ user }) {
                 <div>Product Creation</div>
 
                 <div className="flex space-x-4">
-                    {/* <button className="bg-red-600 hover:bg-red-700 active:bg-red-800 text-black font-semibold px-6 py-2 rounded-lg transition border-2 border-black">
-                        Disable &gt;
-                    </button> */}
-
-                    {/* Disable Button */}
+                    {/* Disable/Enable Button */}
                     <div className="relative inline-block text-left">
-                        <button
-                            ref={buttonRef}
-                            onClick={handleDisable}
-                            className="bg-red-600 hover:bg-red-700 active:bg-red-800 text-black font-semibold px-6 py-2 rounded-lg transition border-2 border-black flex items-center"
-                        >
-                            Disable{" "}
-                            <span
-                                className="ml-8 cursor-pointer"
-                                onClick={toggleDropdown}
+                        {product.status === "AVAILABLE" ?
+                            <button
+                                ref={buttonRef}
+                                onClick={handleDisable}
+                                className="bg-red-600 hover:bg-red-700 active:bg-red-800 text-black font-semibold px-6 py-2 rounded-lg transition border-2 border-black flex items-center"
                             >
-                                &gt;
-                            </span>
-                        </button>   
+                                Disable{" "}
+                                <span
+                                    className="ml-8 cursor-pointer"
+                                    onClick={toggleDropdown}
+                                >
+                                    &gt;
+                                </span>
+                            </button>
+                            :
+                            <button
+                                ref={buttonRef}
+                                onClick={handleEnable}
+                                className="bg-green-200 hover:bg-green-300 active:bg-green-400 text-black font-semibold px-6 py-2 rounded-lg transition border-2 border-black flex items-center"
+                            >
+                                Enable{" "}
+                                <span
+                                    className="ml-8 cursor-pointer"
+                                    onClick={toggleDropdown}
+                                >
+                                    &gt;
+                                </span>
+                            </button>
+                        }
 
                         {isDropdownOpen && (
                             <div
@@ -271,8 +421,8 @@ function ProductEditPage({ user }) {
                 
                 <input
                     type="number"
-                    min={0.1}
-                    step={0.1}
+                    min={0.01}
+                    step={0.01}
                     className="w-1/10 px-3 py-2 border-2 border-black rounded-none"
                     placeholder="Price*"
                     value={product.price}
@@ -332,7 +482,7 @@ function ProductEditPage({ user }) {
                                     </div>
 
                                     <div className="w-1/5 px-15 py-2 text-black focus:outline-none">
-                                        x {v.priceModifier}
+                                        + {v.priceModifier}
                                     </div>
 
                                     <button onClick={() => deleteVariation(groupIndex, variationIndex)} className="text-red-600 font-bold text-5xl hover:text-red-700 align-middle -mt-3">
@@ -359,7 +509,8 @@ function ProductEditPage({ user }) {
                                 <input
                                     type="number"
                                     placeholder="Price Modifier*"
-                                    min={0.1}
+                                    min={0}
+                                    step={0.1}
                                     className="w-1/5 px-3 py-2 bg-white text-black border-2 border-black rounded-none focus:outline-none"
                                     value={newVariationInputs[groupIndex]?.priceModifier || ""}
                                     onChange={(e) => setNewVariationInputs((prev) => ({

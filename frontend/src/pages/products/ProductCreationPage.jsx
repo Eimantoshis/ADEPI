@@ -20,6 +20,7 @@ function ProductCreationPage({ user }) {
         description: "",
         price: "",
         taxGroup: "",
+        status: "AVAILABLE",
         variationGroups: []
     })
 
@@ -46,7 +47,7 @@ function ProductCreationPage({ user }) {
         setIsDropdownOpen(false);  // Close the dropdown when Disable is clicked
     };
 
-    const handleSaveProduct = () => {
+    const handleSaveProduct = async () => {
         const productNamePattern = /^(?!\s)[\p{L}0-9&\-_\. ]{2,50}(?<!\s)$/u
         const descriptionPattern = /^(?!\s)[\p{L}0-9 .,!?'"()&-]{0,500}(?<!\s)$/u;
 
@@ -66,7 +67,6 @@ function ProductCreationPage({ user }) {
         }
 
         if(product.variationGroups.length) {
-            console.log("Grupe yra");
             for (let group of product.variationGroups) {
                 if(!group.variations.length) {
                     alert("Please add variation to the variation group or delete the group!");
@@ -75,8 +75,28 @@ function ProductCreationPage({ user }) {
             }
         }
 
-        console.log(product);
-        navigate(-1);
+        try {
+            const response = await fetch("/api/products", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                credentials: "include", // important for cookies
+                body: JSON.stringify(product)
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                alert(data.error || "Failed to create product");
+                return;
+            }
+
+            console.log("Product created:", data.product);
+            navigate(-1);
+        } catch (err) {
+            console.error("Error:", err);
+        }
     }
 
     const closeGroupNameSubmit = () => {
@@ -219,6 +239,7 @@ function ProductCreationPage({ user }) {
                         <button
                             ref={buttonRef}
                             onClick={handleDisable}
+                            disabled
                             className="bg-red-600 hover:bg-red-700 active:bg-red-800 text-black font-semibold px-6 py-2 rounded-lg transition border-2 border-black flex items-center"
                         >
                             Disable{" "}
@@ -237,6 +258,7 @@ function ProductCreationPage({ user }) {
                             >
                                 <button
                                     onClick={handleRemove}
+                                    disabled
                                     className="w-full text-red-600 font-semibold px-4 py-2 text-left bg-white rounded-lg hover:bg-gray-100 transition"
                                 >
                                     Remove
@@ -263,8 +285,8 @@ function ProductCreationPage({ user }) {
                 
                 <input
                     type="number"
-                    min={0.1}
-                    step={0.1}
+                    min={0.01}
+                    step={0.01}
                     className="w-1/10 px-3 py-2 border-2 border-black rounded-none"
                     placeholder="Price*"
                     value={product.price}
@@ -324,7 +346,7 @@ function ProductCreationPage({ user }) {
                                     </div>
 
                                     <div className="w-1/5 px-15 py-2 text-black focus:outline-none">
-                                        x {v.priceModifier}
+                                        + {v.priceModifier}
                                     </div>
 
                                     <button onClick={() => deleteVariation(groupIndex, variationIndex)} className="text-red-600 font-bold text-5xl hover:text-red-700 align-middle -mt-3">
@@ -351,7 +373,8 @@ function ProductCreationPage({ user }) {
                                 <input
                                     type="number"
                                     placeholder="Price Modifier*"
-                                    min={0.1}
+                                    min={0}
+                                    step={0.1}
                                     className="w-1/5 px-3 py-2 bg-white text-black border-2 border-black rounded-none focus:outline-none"
                                     value={newVariationInputs[groupIndex]?.priceModifier || ""}
                                     onChange={(e) => setNewVariationInputs((prev) => ({

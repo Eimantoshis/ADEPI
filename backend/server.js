@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
 
 import authRoutes from "./routes/auth.route.js";
+import productRoutes from './routes/product.route.js';
 
 dotenv.config();
 
@@ -15,6 +16,7 @@ app.use(cookieParser()); // Parse cookies for JWT
 
 // Routes
 app.use("/api/auth", authRoutes);
+app.use("/api/products", productRoutes);
 
 
 app.listen(PORT, () => {
