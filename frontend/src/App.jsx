@@ -66,6 +66,7 @@ function App() {
           <Route path="/" element={<StaffHomePage user={user} setUser={setUser} />} />
           <Route path="/orders" element={<OrderMainPage user={user} setUser={setUser} />} />
           <Route path="/orders/create" element={<OrderCreationPage user={user} setUser={setUser} />} />
+          <Route path="/orders/:id" element={<OrderCreationPage user={user} setUser={setUser} />} />
           </>
         )}
 
@@ -78,6 +79,7 @@ function App() {
             <Route path="/products/:id" element={<ProductEditPage />} />
             <Route path="/orders" element={<OrderMainPage user={user} setUser={setUser} />} />
             <Route path="/orders/create" element={<OrderCreationPage user={user} setUser={setUser} />} />
+            <Route path="/orders/:id" element={<OrderCreationPage user={user} setUser={setUser} />} />
           </>
         )}
 
@@ -87,6 +89,7 @@ function App() {
           <Route path="/orders" element={<OrderMainPage user={user} setUser={setUser} />} />
           <Route path="/" element={<OwnerHomePage user={user} setUser={setUser} />} />
           <Route path="/orders/create" element={<OrderCreationPage user={user} setUser={setUser} />} />
+          <Route path="/orders/:id" element={<OrderCreationPage user={user} setUser={setUser} />} />
           
           <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
             <Route path="/taxes" element={<Taxes user={user} />} />
@@ -101,10 +104,11 @@ function App() {
             <Route path="/" element={<ManagerHomePage user={user} setUser={setUser} />} />
             <Route path="/products" element={<ProductsMainPage user={user} />} />
             <Route path="/products/add" element={<ProductCreationPage user={user} />} />
-            <Route path="/products/1" element={<ProductCreationPage user={user} />} />
+            <Route path="/products/1" element={<ProductCreationPage user={user} />} />  {/* gal čia irgi reiktų id, o ne 1?*/}
             <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
             <Route path="/orders" element={<OrderMainPage user={user} setUser={setUser} />} />
             <Route path="/orders/create" element={<OrderCreationPage user={user} setUser={setUser} />} />
+            <Route path="/orders/:id" element={<OrderCreationPage user={user} setUser={setUser} />} />
           </>
         )}
 

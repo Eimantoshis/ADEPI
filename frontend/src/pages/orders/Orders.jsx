@@ -1,50 +1,64 @@
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BackButton } from "../../components/BackButton";
 import { OrderListCard } from "../../components/OrderListCard";
 
-
-//dabar tokie tsg mock orderiai, paskui pakeisti, kad gautume per koki api gal
-
-const ACTIVE_ORDERS = [
-  {
-    id: "order-1",
-    tableName: "Table 5",
-    total: 16.8,          
-    placedAt: Date.now() / 1000 - 5 * 60,
-  },
-  {
-    id: "order-2",
-    tableName: "Table 2",
-    total: 23.9,
-        placedAt: Date.now() / 1000 - 9 * 60
-  },
-  {
-    id: "order-3",
-    tableName: "Table 7",
-    total: 13.7,
-    placedAt: Date.now() / 1000 - 15 * 60,
-  },
-  {
-    id: "order-4",
-    tableName: "Table 4",
-    total: 97.3,
-    placedAt: Date.now() / 1000 - 20 * 60,
-  },
-];
-
 function OrderMainPage({ user }) {
   const navigate = useNavigate();
 
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
   const handleOpenOrder = (orderId) => {
-    // dabar viska atidaro create screen, tipo tuscia order, kai pakeisime database, tada cia pakeisti, kad atidarytu ir pagal orders
-    navigate("/orders/create", { state: { orderId } });
+    navigate(`/orders/${orderId}`);
   };
 
-  const totalActive = ACTIVE_ORDERS.length;
+  useEffect(() => {
+    const fetchOrders = async () => {
+      try {
+        const res = await fetch("/api/orders?status=IN_PROGRESS", {
+          credentials: "include",
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to fetch orders");
+        }
+
+      const mapped = (data.orders || []).map((o) => ({
+        id: o.id,
+        tableName: o.place?.placeName || "Table",
+        total: parseFloat(o.price),
+        placedAt: o.dateTime ? Date.parse(o.dateTime) / 1000 : Date.now() / 1000,
+      }));
+
+        setOrders(mapped);
+      } catch (err) {
+        console.error(err);
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchOrders();
+  }, []);
+
+  const totalActive = orders.length;
+
+  if (loading)
+    return (
+      <div className="flex items-center justify-center h-screen text-2xl font-semibold">
+        Loading orders...
+      </div>
+    );
+  if (error) return <p>Error: {error}</p>;
 
   return (
     <div>
-      <BackButton />
+      <BackButton to="/" /> 
+      {/* kad negriztu i order editor, o i main page */}
 
       <div className="flex justify-between items-center p-4 px-10">
         <div>Active Orders</div>
@@ -57,7 +71,7 @@ function OrderMainPage({ user }) {
         </button>
       </div>
 
-      {ACTIVE_ORDERS.map((order) => (
+      {orders.map((order) => (
         <OrderListCard
           key={order.id}
           order={order}

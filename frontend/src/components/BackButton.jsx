@@ -11,10 +11,12 @@ export function BackButton({ onClick, to }) { //kad veiktu button issaugoti orde
             }
 
             if (to) {
-                //orderiuose, kai išsaugai order'į, paspaudus back grąžina į edit page, o ne main
+                //orderiuose, kai išsaugai order'į, paspaudus back grąžina į edit page, o ne main, tai čia, kad specific grąžintų
                 navigate(to);
                 return;
             }
+
+            //jeigu jokio parametro, tai tada tsg -1, kaip go back 
 
             navigate(-1);
         };

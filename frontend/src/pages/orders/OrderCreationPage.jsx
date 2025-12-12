@@ -1,106 +1,41 @@
 // src/pages/orders/OrderCreationPage.jsx
 
-import { useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { BackButton } from "../../components/BackButton";
 import { OrderVariationModal } from "../../components/orders/OrderVariationModal";
 import { OrderPaymentModal } from "../../components/orders/OrderPaymentModal";
 
-/**
- * Mock produktai pagal wireframe, kaip ir orders paskui pakeisti, kad juos gautume ir juos rodytu is database
- */
-const MOCK_PRODUCTS = [
-  {
-    //cia kaip atrodytu produktas su variaciomis
-    id: "prod-1",
-    name: "Item 1 (with variations)",
-    basePrice: 4.2,
-    variationGroups: [
-      {
-        id: "gr-1",
-        name: "Group Name 1",
-        variations: [
-          { id: "op-s", option: "Small", priceModifier: 0 },
-          { id: "op-m", option: "Medium", priceModifier: 0.5 },
-          { id: "op-l", option: "Large", priceModifier: 1.0 },
-        ],
-      },
-      {
-        id: "gr-2",
-        name: "Group name 2",
-        variations: [
-          { id: "op-1", option: "1", priceModifier: 0 },
-          { id: "op-2", option: "2", priceModifier: 0.4 },
-          { id: "op-3", option: "3", priceModifier: 0.4 },
-        ],
-      },
-    ],
-  },
-  {
-    id: "prod-2",
-    name: "Item 2",
-    basePrice: 4.2,
-    variationGroups: [],
-  },
-  {
-    id: "prod-3",
-    name: "Item 3",
-    basePrice: 4.2,
-    variationGroups: [],
-  },
-  {
-    id: "prod-4",
-    name: "Item 4",
-    basePrice: 4.2,
-    variationGroups: [],
-  },
-  {
-    id: "prod-5",
-    name: "Item 5",
-    basePrice: 4.2,
-    variationGroups: [],
-  },
-  {
-    id: "prod-6",
-    name: "Item 6",
-    basePrice: 4.2,
-    variationGroups: [],
-  },
-  {
-    id: "prod-7",
-    name: "Item 7",
-    basePrice: 4.2,
-    variationGroups: [],
-  },
-  {
-    id: "prod-8",
-    name: "Item 8",
-    basePrice: 4.2,
-    variationGroups: [],
-  },
-  {
-    id: "prod-9",
-    name: "Item 9",
-    basePrice: 4.2,
-    variationGroups: [],
-  },
-];
-
 function OrderCreationPage({ user, setUser }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { id: routeOrderId } = useParams();
 
-  // jeigu paspaudi ant order, tada su orderId eina, jei ne, tai reiskia new order
-  const editingOrderId = location.state?.orderId || null;
+  const editingOrderId = routeOrderId || null;
+  const isCreateMode = !editingOrderId;
+  const cameFromOrders = location.state?.from === "/orders";
 
-  // cia same, jeigu naujas padaro table 1, ten kazkaip nera jokio table pakeitimo, gal automatic maziausia free stala?
-  const [tableName] = useState(location.state?.tableName || "Table 1");
+  const [tableName, setTableName] = useState(
+    location.state?.tableName || "Table"
+  );
 
-  /**
-   * order items, pradeda nuo tuscio, jei prideda, tai islieka
-   *
-   */
+  const [products, setProducts] = useState([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState(null);
+
   const [orderItems, setOrderItems] = useState([]);
+
+  const [orderLoading, setOrderLoading] = useState(
+    editingOrderId ? true : false
+  );
+  const [orderError, setOrderError] = useState(null);
+
+  const [places, setPlaces] = useState([]);
+  const [placesLoading, setPlacesLoading] = useState(true);
+  const [placesError, setPlacesError] = useState(null);
+  const [selectedPlaceId, setSelectedPlaceId] = useState(null);
+  const [noFreePlace, setNoFreePlace] = useState(false);
+
   const [variationProduct, setVariationProduct] = useState(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
 
@@ -109,18 +44,181 @@ function OrderCreationPage({ user, setUser }) {
     [orderItems]
   );
 
+  const currentPlaceName = useMemo(() => {
+    const found = places.find((p) => p.id === selectedPlaceId);
+    if (found) return found.placeName;
+    return tableName || "Table";
+  }, [places, selectedPlaceId, tableName]);
+
+  const buildItemsPayload = () =>
+    orderItems.map((i) => ({
+      productId: i.productId,
+      productVariationIds: i.productVariationIds || [],
+      amount: i.amount ?? 1,
+      price: i.unitPrice,
+      discountId: i.discountId || null,
+    }));
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        const res = await fetch("/api/products?status=AVAILABLE", {
+          credentials: "include",
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to fetch products");
+        }
+
+        setProducts(data.products || []);
+      } catch (err) {
+        console.error(err);
+        setProductsError(err.message);
+      } finally {
+        setProductsLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, []);
+
+  useEffect(() => {
+    const fetchPlaces = async () => {
+      try {
+        const res = await fetch("/api/places", {
+          credentials: "include",
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to fetch places");
+        }
+
+        setPlaces(data.places || []);
+      } catch (err) {
+        console.error(err);
+        setPlacesError(err.message);
+      } finally {
+        setPlacesLoading(false);
+      }
+    };
+
+    fetchPlaces();
+  }, []);
+
+  // naujam order - pirmas laisvas place
+  useEffect(() => {
+    if (!isCreateMode) return; //neleidzia jau dabartiniams orders keisti
+
+    const fetchNextFree = async () => {
+      try {
+        const res = await fetch("/api/places/next-free", {
+          credentials: "include",
+        });
+        const data = await res.json();
+
+        if (res.status === 404) {
+          setNoFreePlace(true);
+          return;
+        }
+
+        if (!res.ok) {
+          console.warn(data.error || "Failed to fetch next free place");
+          const free = (places || []).find((p) => !p.isOccupied);
+          if (free) {
+            setSelectedPlaceId(free.id);
+            setTableName(free.placeName);
+          }
+          return;
+        }
+
+        setSelectedPlaceId(data.place.id);
+        if (data.place.placeName) {
+          setTableName(data.place.placeName);
+        }
+      } catch (err) {
+        console.error(err);
+        const free = (places || []).find((p) => !p.isOccupied);
+        if (free) {
+          setSelectedPlaceId(free.id);
+          setTableName(free.placeName);
+        }
+      }
+    };
+
+    fetchNextFree();
+  }, [isCreateMode, places]);
+
+  useEffect(() => {
+    if (!editingOrderId) return;
+
+    const fetchOrder = async () => {
+      try {
+        const res = await fetch(`/api/orders/${editingOrderId}`, {
+          credentials: "include",
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to fetch order");
+        }
+
+        const order = data.order;
+
+        if (order.placeId) {
+          setSelectedPlaceId(order.placeId);
+        }
+        if (order.place?.placeName) {
+          setTableName(order.place.placeName);
+        }
+
+        const mappedItems =
+          order.items?.map((i) => {
+            const unitPrice = Number(i.price);
+            const amount = i.amount ?? 1;
+            const variations = i.variations || [];
+            const variationLabels = variations.map((v) => v.option);
+            const displayName = variationLabels.length
+              ? `${i.product.name} (${variationLabels.join(", ")})`
+              : i.product.name;
+
+            return {
+              orderItemId: i.id,
+              orderId: order.id,
+              productId: i.productId,
+              productVariationIds: variations.map((v) => v.id),
+              discountId: i.discountId || null,
+              amount,
+              unitPrice,
+              totalPrice: unitPrice * amount,
+              isAltered: false,
+              displayName,
+            };
+          }) || [];
+
+        setOrderItems(mappedItems);
+      } catch (err) {
+        console.error(err);
+        setOrderError(err.message);
+      } finally {
+        setOrderLoading(false);
+      }
+    };
+
+    fetchOrder();
+  }, [editingOrderId]);
+
   const handleAddProduct = (product) => {
-    if (product.variationGroups.length > 0) {
+    if (product.variationGroups && product.variationGroups.length > 0) {
       setVariationProduct(product);
     } else {
-      const unitPrice = product.basePrice;
+      const unitPrice = Number(product.price);
       const newItem = {
-        orderItemId: `oi-${Date.now()}-${Math.random()
-          .toString(16)
-          .slice(2)}`,
-        orderId: editingOrderId,
+        orderItemId: `oi-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        orderId: editingOrderId || null,
         productId: product.id,
-        productVariationId: null,
+        productVariationIds: [],
         discountId: null,
         amount: 1,
         unitPrice,
@@ -138,14 +236,19 @@ function OrderCreationPage({ user, setUser }) {
     selectedLabels,
     addedPrice
   ) => {
-    const unitPrice = product.basePrice + addedPrice;
+    const basePrice = Number(product.price ?? product.basePrice ?? 0);
+    const extra = Number(addedPrice || 0);
+    const unitPrice = basePrice + extra;
     const displayName = `${product.name} (${selectedLabels.join(", ")})`;
 
     const newItem = {
-      orderItemId: crypto.randomUUID(), //cia kad atskirtu, jei pvz yra 5 order 2, tai istrintu butent ta kuri spaudi, o ne visus
-      orderId: editingOrderId,
+      orderItemId:
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `oi-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      orderId: editingOrderId || null,
       productId: product.id,
-      productVariationIds: selectedVariationIds, // visas masyvas su order variations, jei tuscias - neturi variantu
+      productVariationIds: selectedVariationIds,
       discountId: null,
       amount: 1,
       unitPrice,
@@ -162,45 +265,204 @@ function OrderCreationPage({ user, setUser }) {
     setOrderItems((prev) => prev.filter((i) => i.orderItemId !== orderItemId));
   };
 
-  const handleCancelOrder = () => {
+
+  const handleCancelOrder = async () => {
     const confirmed = window.confirm(
       "Are you sure you want to cancel this order?"
     );
     if (!confirmed) return;
 
-    /*
-    * čia paskui reiks dar kad istrintu ta order is database,
-    * dar yra bug kad jei sita paspaudi ir tada ta "<back", grazina i order create page, o turetu grazinti i main page
-    */
-    setOrderItems([]);
-    navigate("/orders");
+    try {
+      if (!isCreateMode) {
+        const res = await fetch(`/api/orders/${editingOrderId}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+          body: JSON.stringify({ status: "CANCELLED" }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || "Failed to cancel order");
+          return;
+        }
+      }
+    } catch (err) {
+      console.error("Error cancelling order:", err);
+    } finally {
+      setOrderItems([]);
+      navigate("/orders");
+    }
+  };
+
+  const handleBack = async () => {
+    const goBack = () => {
+      if (cameFromOrders) {
+        navigate("/");
+      } else {
+        navigate(-1);
+      }
+    };
+
+    if (!orderItems.length || !selectedPlaceId) {
+      goBack();
+      return;
+    }
+
+    const itemsPayload = buildItemsPayload();
+
+    const payload = {
+      items: itemsPayload,
+      status: "IN_PROGRESS",
+      placeId: selectedPlaceId,
+    };
+
+    try {
+      let res;
+      if (isCreateMode) {
+        res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(payload),
+        });
+      } else {
+        res = await fetch(`/api/orders/${editingOrderId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(payload),
+        });
+      }
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Failed to save order");
+        return;
+      }
+    } catch (err) {
+      console.error("Error saving order on back:", err);
+    } finally {
+      setOrderItems([]);
+      goBack();
+    }
   };
 
   const handleOpenPayment = () => {
     if (!orderItems.length) return;
+    if (!selectedPlaceId) {
+      alert("No place selected.");
+      return;
+    }
     setShowPaymentModal(true);
   };
 
-  const handlePaymentConfirmed = (paymentPayload) => {
+
+  const handlePaymentConfirmed = async (paymentPayload) => {
     const confirmed = window.confirm(
       "Are you sure you want to confirm this payment?"
     );
     if (!confirmed) return;
 
-    setShowPaymentModal(false);
-    setOrderItems([]);
-    navigate("/orders");
+    if (!selectedPlaceId) {
+      alert("No place selected.");
+      return;
+    }
+
+    const itemsPayload = buildItemsPayload();
+
+    const payload = {
+      items: itemsPayload,
+      status: "PAID",
+      placeId: selectedPlaceId,
+      payment: {
+        paymentType: paymentPayload.paymentType,
+        tip: paymentPayload.tip,
+        total,
+      },
+    };
+
+    try {
+      let res;
+      if (isCreateMode) {
+        res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(payload),
+        });
+      } else {
+        res = await fetch(`/api/orders/${editingOrderId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(payload),
+        });
+      }
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        alert(data.error || "Failed to save order");
+        return;
+      }
+
+      setShowPaymentModal(false);
+      setOrderItems([]);
+      navigate("/orders");
+    } catch (err) {
+      console.error("Error confirming payment:", err);
+    }
   };
 
-  const isCreateMode = !editingOrderId;
+  if (productsLoading || orderLoading || placesLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen text-2xl font-semibold">
+        Loading...
+      </div>
+    );
+  }
+
+  if (productsError) {
+    return <p>Error loading products: {productsError}</p>;
+  }
+
+  if (orderError) {
+    return <p>Error loading order: {orderError}</p>;
+  }
+
+  if (placesError) {
+    return <p>Error loading places: {placesError}</p>;
+  }
+
+  //jeigu nera laisvu vietu, rodo sita screen
+  if (isCreateMode && noFreePlace) {
+    return (
+      <div className="h-screen flex flex-col">
+        <BackButton onClick={handleBack} />
+
+        <div className="flex-1 flex items-center justify-center px-6">
+          <div className="bg-gray-100 border border-gray-300 rounded-xl px-6 py-4 max-w-md text-center">
+            <p className="font-semibold mb-2">All tables are taken.</p>
+            <p className="text-sm text-gray-700">
+              Finish an order to create a new one.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
 
   return (
     <div className="h-screen flex flex-col">
-      <BackButton />
+      <BackButton onClick={handleBack} />
 
       <div className="flex flex-1 px-6 pb-6 gap-6">
         <div className="flex-1 grid grid-cols-3 gap-4">
-          {MOCK_PRODUCTS.map((product) => (
+          {products.map((product) => (
             <button
               key={product.id}
               className="bg-gray-200 hover:bg-gray-300 active:bg-gray-400 transition flex items-center justify-center text-lg font-semibold"
@@ -212,10 +474,45 @@ function OrderCreationPage({ user, setUser }) {
         </div>
 
         <div className="w-80 bg-gray-200 flex flex-col">
-          {/* tableName yra stalo pavadinimas */}
+
           <div className="px-4 py-3 font-semibold text-lg border-b border-gray-300 bg-gray-300">
-            {tableName}
+            {currentPlaceName}
             {isCreateMode ? " (New order)" : ""}
+          </div>
+
+          <div className="px-4 py-2 bg-gray-200 border-b border-gray-300">
+            <label className="block text-sm font-semibold mb-1">
+              Place / Table:
+              {!isCreateMode && (
+                <span className="ml-1 text-xs text-gray-600">
+                  (cannot change for existing orders)
+                </span>
+              )}
+            </label>
+            <select
+              className="w-full px-2 py-1 border border-gray-400 rounded-md text-sm"
+              value={selectedPlaceId || ""}
+              onChange={(e) =>
+                setSelectedPlaceId(
+                  e.target.value === "" ? null : e.target.value
+                )
+              }
+              disabled={!isCreateMode}  //galima keisti stala tika ant create order
+            >
+              <option value="" disabled>
+                Select place...
+              </option>
+              {places.map((p) => (
+                <option
+                  key={p.id}
+                  value={p.id}
+                  disabled={isCreateMode && p.isOccupied}
+                >
+                  {p.placeName}
+                  {isCreateMode && p.isOccupied ? " (in use)" : ` (${p.type})`}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="flex-1 overflow-y-auto bg-gray-100">
@@ -253,12 +550,12 @@ function OrderCreationPage({ user, setUser }) {
             </button>
             <button
               className={`flex-1 font-semibold py-2 rounded-md border border-black ${
-                orderItems.length
+                orderItems.length && selectedPlaceId
                   ? "bg-green-600 hover:bg-green-700 text-white"
                   : "bg-green-300 text-gray-600 cursor-not-allowed"
               }`}
               onClick={handleOpenPayment}
-              disabled={!orderItems.length}
+              disabled={!orderItems.length || !selectedPlaceId}
             >
               Pay
             </button>
@@ -276,7 +573,7 @@ function OrderCreationPage({ user, setUser }) {
 
       {showPaymentModal && (
         <OrderPaymentModal
-          tableName={tableName}
+          tableName={currentPlaceName}
           items={orderItems}
           total={total}
           onCancel={() => setShowPaymentModal(false)}
