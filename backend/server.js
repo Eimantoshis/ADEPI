@@ -17,8 +17,8 @@ const PORT = process.env.PORT || 8000;
 // MIDDLEWARE ---------------------
 app.use(
     cors({
-        origin: "http://localhost:3000",  // tavo frontend URL
-        credentials: true,                 // <--- leidžia siųsti cookies
+        origin: "http://localhost:3000",
+        credentials: true,               
     })
 );
 
