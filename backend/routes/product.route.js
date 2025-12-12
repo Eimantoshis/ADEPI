@@ -12,7 +12,7 @@ const router = express.Router();
 router.use(protectRoute);
 
 // All routes below this line are restricted to managers
-router.use(restrictTo("MANAGER"));
+
 
 
 
@@ -20,6 +20,8 @@ router.use(restrictTo("MANAGER"));
 router.get('/', productController.getProducts);
 
 router.get('/:productId', productController.getProductById);
+
+router.use(restrictTo("MANAGER")); //perkeliau, nes get products turetu galeti visos roles, o ne tik manager
 
 router.post('/', productController.createProduct);
 
