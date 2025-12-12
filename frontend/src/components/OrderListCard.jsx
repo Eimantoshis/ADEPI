@@ -1,6 +1,6 @@
 function formatTimeAgo(epochSeconds) {
 
-  // paskui čia pakeisti su Order.DateTime, DABAR TOKS MOCK KINDA STUFF
+  //pakeista, kad pasaskyta, kada order buvo paskutini karta keista, manau labiau useful nei kada sukurtas order, kad zinotu pries kiek laiko ta stalo apklause
   const now = Date.now();
   const diffMs = now - epochSeconds * 1000;
   const diffMinutes = Math.floor(diffMs / 60000);
