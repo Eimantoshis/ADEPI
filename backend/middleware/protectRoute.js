@@ -5,7 +5,6 @@ const prisma = new PrismaClient();
 
 export const protectRoute = async (req, res, next) => {
     try {
-
         const token = req.cookies.jwt;
         if (!token) {
             return res.status(401).json({ error: "Unauthorized: No token provided" });
@@ -19,12 +18,26 @@ export const protectRoute = async (req, res, next) => {
         const user = await prisma.user.findUnique({
             where: { id: decoded.userId },
             select: {
-                id: true,              
-                email: true,           
-                name: true,            
-                surname: true,         
-                role: true, 
-                businessId: true       
+                id: true,
+                email: true,
+                name: true,
+                surname: true,
+                role: true,
+                employerBusinessId: true,
+                employerBusiness: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true
+                    }
+                },
+                ownedBusinesses: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true
+                    }
+                }
             }
         });
 

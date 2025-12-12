@@ -70,7 +70,7 @@ const LoginPage = ({ setUser }) => {
                 throw new Error(data.error || "Failed to set password");
             }
 
-            setUser(data);
+            setUser(data.user);
         } catch (error) {
             setError(error.message || "Failed to set password");
         }
