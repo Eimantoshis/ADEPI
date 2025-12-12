@@ -12,6 +12,8 @@ import StaffHomePage from './pages/homepages/StaffHomePage.jsx';
 import ProductsMainPage from './pages/products/ProductsMainPage.jsx';
 import ProductCreationPage from './pages/products/ProductCreationPage.jsx';
 
+import ReservationsPage from "./pages/reservations/ReservationsPage";
+
 function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -81,12 +83,19 @@ function App() {
             <Route path="/products" element={<ProductsMainPage user={user} />} />
             <Route path="/products/add" element={<ProductCreationPage user={user} />} />
             <Route path="/products/1" element={<ProductCreationPage user={user} />} />
+            <Route path="/reservations" element={<ReservationsPage />} />
           </>
         )}
 
         {/* OWNER ROUTES */}
         {user?.role === "BUSINESS_ADMIN" && (
-          <Route path="/" element={<OwnerHomePage user={user} setUser={setUser} />} />
+            <>
+              <Route path="/" element={<ManagerHomePage user={user} setUser={setUser} />} />
+              <Route path="/products" element={<ProductsMainPage user={user} />} />
+              <Route path="/products/add" element={<ProductCreationPage user={user} />} />
+              <Route path="/products/1" element={<ProductCreationPage user={user} />} />
+              <Route path="/reservations" element={<ReservationsPage />} />
+            </>
         )}
 
         {/* SUPER ADMIN ROUTES */}
