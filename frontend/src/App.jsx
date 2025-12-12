@@ -10,9 +10,11 @@ import SuperAdminHomePage from './pages/homepages/SuperAdminHomePage.jsx';
 
 import ProductsMainPage from './pages/products/ProductsMainPage.jsx';
 import ProductCreationPage from './pages/products/ProductCreationPage.jsx';
+import ProductEditPage from './pages/products/ProductEditPage.jsx';
 
 import Staff from './pages/Staff.jsx';
 import Business from './pages/Business.jsx';
+import Taxes from './pages/Taxes.jsx';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -65,9 +67,9 @@ function App() {
         {user?.role === "MANAGER" && (
           <>
             <Route path="/" element={<ManagerHomePage user={user} setUser={setUser} />} />
-            <Route path="/products" element={<ProductsMainPage user={user} />} />
-            <Route path="/products/add" element={<ProductCreationPage user={user} />} />
-            <Route path="/products/1" element={<ProductCreationPage user={user} />} />
+            <Route path="/products" element={<ProductsMainPage />} />
+            <Route path="/products/add" element={<ProductCreationPage />} />
+            <Route path="/products/:id" element={<ProductEditPage />} />
           </>
         )}
 
@@ -96,6 +98,8 @@ function App() {
                 />
               } 
             />
+            <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
+            <Route path="/taxes" element={<Taxes user={user} />} />
           </>
         )}
 
