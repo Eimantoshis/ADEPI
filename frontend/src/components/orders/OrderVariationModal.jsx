@@ -1,76 +1,115 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 
 export function OrderVariationModal({ product, onCancel, onConfirm }) {
-  const [selected, setSelected] = useState(() => {
-    const initial = {};
-    product.variationGroups.forEach((group) => {
-      if (group.variations.length) {
-        initial[group.id] = group.variations[0].id;
-      }
-    });
-    return initial;
-  });
+  const groups = useMemo(() => {
+    const rawGroups = product?.variationGroups || [];
 
-  const handleChange = (groupId, variationId) => {
-    setSelected((prev) => ({ ...prev, [groupId]: variationId }));
+    return rawGroups.map((group, index) => ({
+      id: group.id || `grp-${index}`,
+      name: group.name || group.group || "Options",
+      variations: (group.variations || []).map((v, idx) => ({
+        id: v.id || `var-${index}-${idx}`,
+        option: v.option || v.variationName || "Option",
+        priceModifier: Number(
+          v.priceModifier != null ? v.priceModifier : 0
+        ),
+      })),
+    }));
+  }, [product]);
+
+  const [selectedByGroup, setSelectedByGroup] = useState({});
+
+  const handleSelectVariation = (groupId, variation) => {
+    setSelectedByGroup((prev) => ({
+      ...prev,
+      [groupId]: variation,
+    }));
   };
 
   const handleConfirm = () => {
-    const selectedVariationIds = [];
-    const selectedLabels = [];
-    let extraPrice = 0;
+    const selectedVariations = Object.values(selectedByGroup);
 
-    product.variationGroups.forEach((group) => {
-      const selectedId = selected[group.id];
-      const v = group.variations.find((vv) => vv.id === selectedId);
-      if (v) {
-        selectedVariationIds.push(v.id);
-        selectedLabels.push(`${group.name}: ${v.option}`);
-        extraPrice += v.priceModifier;
-      }
-    });
+    if (!selectedVariations.length) {
+      alert("Please select at least one variation.");
+      return;
+    }
 
-    onConfirm(product, selectedVariationIds, selectedLabels, extraPrice);
+    const selectedIds = selectedVariations.map((v) => v.id);
+    const selectedLabels = selectedVariations.map((v) => v.option);
+    const addedPrice = selectedVariations.reduce(
+      (sum, v) => sum + (Number(v.priceModifier) || 0),
+      0
+    );
+
+    onConfirm(product, selectedIds, selectedLabels, addedPrice);
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-gray-200 p-6 w-80 shadow-lg border border-black">
-        <h2 className="text-center font-semibold mb-4">{product.name}</h2>
+    <div className="fixed inset-0 flex items-center justify-center bg-black/50 z-50">
+      <div className="bg-white w-full max-w-lg mx-4 rounded-2xl p-6 shadow-xl">
+        <h2 className="text-xl font-semibold mb-4">
+          Choose options for: <span className="font-bold">{product.name}</span>
+        </h2>
 
-        {product.variationGroups.map((group) => (
-          <div key={group.id} className="mb-3">
-            <div className="mb-1 text-sm font-medium">{group.name}:</div>
-            <div className="flex items-center border border-black bg-white">
-              <select
-                className="flex-1 px-2 py-1 outline-none bg-white"
-                value={selected[group.id]}
-                onChange={(e) => handleChange(group.id, e.target.value)}
+        {groups.length === 0 ? (
+          <p>No variations available.</p>
+        ) : (
+          <div className="space-y-4 max-h-96 overflow-y-auto">
+            {groups.map((group) => (
+              <div
+                key={group.id}
+                className="border border-gray-300 rounded-xl p-3"
               >
-                {group.variations.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.option}
-                  </option>
-                ))}
-              </select>
-              <div className="px-2 text-lg">›</div>
-            </div>
-          </div>
-        ))}
+                <p className="font-semibold mb-2">{group.name}</p>
 
-        <div className="mt-4 flex justify-between gap-3">
+                <div className="space-y-1">
+                  {group.variations.map((variation) => {
+                    const isSelected =
+                      selectedByGroup[group.id]?.id === variation.id;
+
+                    return (
+                      <button
+                        key={variation.id}
+                        type="button"
+                        onClick={() =>
+                          handleSelectVariation(group.id, variation)
+                        }
+                        className={`w-full flex justify-between items-center px-3 py-2 rounded-md border text-left
+                          ${
+                            isSelected
+                              ? "bg-gray-800 text-white border-gray-800"
+                              : "bg-gray-100 hover:bg-gray-200 border-gray-300"
+                          }`}
+                      >
+                        <span>{variation.option}</span>
+                        <span>
+                          {variation.priceModifier > 0
+                            ? `+ ${variation.priceModifier.toFixed(2)}`
+                            : "+ 0.00"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-3 mt-6">
           <button
-            className="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 rounded-md border border-black"
             onClick={onCancel}
+            className="px-4 py-2 rounded-xl border border-gray-300 hover:bg-gray-200 transition duration-200"
           >
             Cancel
           </button>
+
           <button
-            className="flex-1 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 rounded-md border border-black"
             onClick={handleConfirm}
+            className="px-4 py-2 rounded-xl bg-green-600 text-white hover:bg-green-800 transition duration-200"
           >
-            Confirm
+            Add to order
           </button>
         </div>
       </div>
