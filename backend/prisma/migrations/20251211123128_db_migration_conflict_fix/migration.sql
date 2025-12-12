@@ -1,4 +1,7 @@
 -- CreateEnum
+CREATE TYPE "UserRole" AS ENUM ('SUPER_ADMIN', 'MANAGER', 'BUSINESS_ADMIN', 'WORKER');
+
+-- CreateEnum
 CREATE TYPE "OrderStatus" AS ENUM ('IN_PROGRESS', 'CANCELLED', 'PAID', 'REFUNDED');
 
 -- CreateEnum
@@ -29,12 +32,13 @@ CREATE TABLE "Business" (
 -- CreateTable
 CREATE TABLE "User" (
     "id" TEXT NOT NULL,
-    "businessId" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "businessId" TEXT,
     "name" TEXT NOT NULL,
     "surname" TEXT NOT NULL,
+    "role" "UserRole" NOT NULL,
     "salary" DECIMAL(12,4),
     "employmentStatus" "UserStatus" NOT NULL,
-    "permissionLevel" INTEGER NOT NULL,
     "password" TEXT NOT NULL,
     "firstLogin" BOOLEAN NOT NULL,
 
@@ -212,7 +216,7 @@ CREATE INDEX "_ProductDiscounts_B_index" ON "_ProductDiscounts"("B");
 CREATE INDEX "_OrderItemToProductVariation_B_index" ON "_OrderItemToProductVariation"("B");
 
 -- AddForeignKey
-ALTER TABLE "User" ADD CONSTRAINT "User_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "User" ADD CONSTRAINT "User_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Place" ADD CONSTRAINT "Place_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

@@ -73,7 +73,7 @@ function ManagerHomePage({ user, setUser }) {
           </div>
 
           <div ref={userProfileButtonRef} onClick={handleUsernameClick} className="cursor-pointer flex items-center space-x-3 text-sm text-gray-700">
-              <div>{user.firstName} {user.lastName}</div>
+              <div>{user.name} {user.surname}</div>
               <img
                   className="h-8 w-8 rounded-full object-cover"
                   src={profileImage}

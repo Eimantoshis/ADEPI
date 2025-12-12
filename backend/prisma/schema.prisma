@@ -3,6 +3,7 @@
 
 generator client {
   provider = "prisma-client-js"
+  output   = "../prisma/generated/" 
 }
 
 datasource db {
@@ -71,11 +72,12 @@ model Business {
 
 model User {
   id               String      @id @default(uuid())
-  business         Business    @relation(fields: [businessId], references: [id])
-  businessId       String
+  email            String
+  business         Business?    @relation(fields: [businessId], references: [id])
+  businessId       String?
   name             String
   surname          String
-  role             UserRole    @default(BUSINESS_ADMIN)
+  role             UserRole
   salary           Decimal?    @db.Decimal(12, 4)
   employmentStatus UserStatus
   password         String
