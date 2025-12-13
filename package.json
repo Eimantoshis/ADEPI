@@ -13,9 +13,6 @@
     "prisma:migrate": "dotenv -e .env -- prisma migrate dev --schema=./backend/prisma/schema.prisma",
     "prisma:studio": "dotenv -e .env -- prisma studio --schema=./backend/prisma/schema.prisma",
     "setup": "npm install && cd frontend && npm install && cd .. && docker compose up -d && npm run prisma:generate && npm run prisma:migrate"
-  
-    
-
   },
   "keywords": [],
   "author": "",
@@ -25,6 +22,7 @@
   "dependencies": {
     "@prisma/client": "^6.19.0",
     "@tailwindcss/vite": "^4.1.17",
+    "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
