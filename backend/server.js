@@ -8,6 +8,8 @@ import reservationsRoute from "./routes/reservations.route.js";
 import placesRoutes from "./routes/places.route.js";
 import productRoutes from './routes/product.route.js';
 import taxesRoutes from './routes/taxes.route.js';
+import orderRoutes from "./routes/order.route.js";
+import placesRoutes from "./routes/places.route.js";
 
 dotenv.config();
 
@@ -29,6 +31,8 @@ app.use(cookieParser());
 app.use("/api/auth", authRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/taxes", taxesRoutes);
+app.use("/api/orders", orderRoutes);
+app.use("/api/places", placesRoutes);
 
 // ROUTES -------------------------
 app.use("/api/auth", authRoutes);

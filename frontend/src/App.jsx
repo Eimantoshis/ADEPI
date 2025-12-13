@@ -12,6 +12,10 @@ import ProductsMainPage from './pages/products/ProductsMainPage.jsx';
 import ProductCreationPage from './pages/products/ProductCreationPage.jsx';
 import ProductEditPage from './pages/products/ProductEditPage.jsx';
 
+// Order pages
+import OrderMainPage from './pages/orders/Orders.jsx';
+import OrderCreationPage from './pages/orders/OrderCreationPage.jsx';
+
 import Staff from './pages/Staff.jsx';
 import Taxes from './pages/Taxes.jsx';
 
@@ -60,7 +64,12 @@ function App() {
 
         {/* STAFF ROUTES */}
         {user?.role === "WORKER" && (
-          <Route path="/" element={<StaffHomePage user={user} setUser={setUser} />} />
+          <>
+            <Route path="/" element={<StaffHomePage user={user} setUser={setUser} />} />
+            <Route path="/orders" element={<OrderMainPage />} />
+            <Route path="/orders/create" element={<OrderCreationPage />} />
+            <Route path="/orders/:id" element={<OrderCreationPage />} />
+          </>
         )}
 
         {/* MANAGER ROUTES */}
@@ -71,6 +80,10 @@ function App() {
             <Route path="/products" element={<ProductsMainPage user={user} />} />
             <Route path="/products/add" element={<ProductCreationPage user={user} />} />
             <Route path="/products/:id" element={<ProductEditPage />} />
+
+            <Route path="/orders" element={<OrderMainPage />} />
+            <Route path="/orders/create" element={<OrderCreationPage />} />
+            <Route path="/orders/:id" element={<OrderCreationPage />} />
 
             <Route path="/reservations" element={<ReservationsPage />} />
           </>
@@ -85,6 +98,10 @@ function App() {
             <Route path="/products" element={<ProductsMainPage user={user} />} />
             <Route path="/products/add" element={<ProductCreationPage user={user} />} />
 
+            <Route path="/orders" element={<OrderMainPage />} />
+            <Route path="/orders/create" element={<OrderCreationPage />} />
+            <Route path="/orders/:id" element={<OrderCreationPage />} />
+
             <Route path="/reservations" element={<ReservationsPage />} />
 
             <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
@@ -96,7 +113,7 @@ function App() {
         {/* SUPER ADMIN ROUTES */}
         {user?.role === "SUPER_ADMIN" && (
           <>
-            <Route path="/" element={<SuperAdminHomePage user={user} setUser={setUser} />} />
+            <Route path="/" element={<ManagerHomePage user={user} setUser={setUser} />} />
             <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
           </>
         )}

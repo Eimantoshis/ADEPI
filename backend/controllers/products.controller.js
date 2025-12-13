@@ -4,6 +4,7 @@ const prisma = new PrismaClient();
 
 export const getProducts = async (req, res) => {
     try {
+
         const products = await prisma.product.findMany({
             where: {
                 business: {
