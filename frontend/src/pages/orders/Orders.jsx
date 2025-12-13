@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { BackButton } from "../../components/BackButton";
 import { OrderListCard } from "../../components/OrderListCard";
 
-function OrderMainPage({ user }) {
+function OrderMainPage({}) {
   const navigate = useNavigate();
 
   const [orders, setOrders] = useState([]);
