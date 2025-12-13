@@ -1,10 +1,6 @@
 function formatTimeAgo(value) {
   const createdTime = new Date(value).getTime();
 
-<<<<<<< HEAD
-  //pakeista, kad pasaskyta, kada order buvo paskutini karta keista, manau labiau useful nei kada sukurtas order, kad zinotu pries kiek laiko ta stalo apklause
-=======
->>>>>>> bac5e769b704489f833808998910dcc6326adbfd
   const now = Date.now();
   const diffMs = now - createdTime;
   const diffMinutes = Math.floor(diffMs / 60000);

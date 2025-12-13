@@ -107,10 +107,9 @@ export const createOrder = async (req, res) => {
     const userId = req.user.id;
     const businessId = req.user.businessId;
 
-    let finalPlaceId = placeId;
-    if (!finalPlaceId) {
-      finalPlaceId = await findNextFreePlaceId(businessId);
-      if (!finalPlaceId) {
+    if (!placeId) {
+      placeId = await findNextFreePlaceId(businessId);
+      if (!placeId) {
         return res
           .status(400)
           .json({ error: "No place configured for this business" });
@@ -128,7 +127,7 @@ export const createOrder = async (req, res) => {
       data: {
         userId,
         businessId,
-        placeId: finalPlaceId,
+        placeId: placeId,
         status: effectiveStatus,
         dateTime: new Date(),
         price: total,
