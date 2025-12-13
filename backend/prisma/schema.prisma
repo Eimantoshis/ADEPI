@@ -213,22 +213,21 @@
   }
 
   model Reservation {
-    id             String   @id @default(uuid())
-    user           User?    @relation(fields: [userId], references: [id])
+    id             String     @id @default(uuid())
+    user           User?      @relation(fields: [userId], references: [id])
     userId         String?
-    business       Business @relation(fields: [businessId], references: [id])
+    business       Business   @relation(fields: [businessId], references: [id])
     businessId     String
+
     name           String
     phoneNumber    String
     numberOfPeople Int?
     startTime      DateTime
     endTime        DateTime
     request        String?
+    
+    places   Place[]   // m:n with Place
 
     products Product[] @relation("ReservationProducts")
-
-    //rezervacijos gali tureti tik viena stala
-
-    place   Place  @relation(fields: [placeId], references: [id])
-    placeId String
   }
+
