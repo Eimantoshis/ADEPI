@@ -5,15 +5,12 @@ const api = axios.create({
     withCredentials: true
 });
 
-export async function fetchPlaces(businessId) {
-    const res = await api.get(
-        `/businesses/${businessId}/places`
-    );
-    return res.data;
+export async function fetchPlaces() {
+    const res = await api.get("/places");
+    return res.data.places ?? res.data;
 }
 
 export async function fetchOccupiedPlaces(
-    businessId,
     startTime,
     endTime,
     excludeReservationId
@@ -28,7 +25,7 @@ export async function fetchOccupiedPlaces(
     }
 
     const res = await api.get(
-        `/businesses/${businessId}/places/occupied?${params.toString()}`
+        `/places/occupied?${params.toString()}`
     );
 
     return res.data;

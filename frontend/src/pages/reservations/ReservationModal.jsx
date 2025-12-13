@@ -3,6 +3,7 @@ import WeeklyCalendar from "./WeeklyCalendar";
 import { createReservation, updateReservation } from "../../api/reservationsApi";
 import { fetchPlaces } from "../../api/placesApi";
 import { fetchOccupiedPlaces } from "../../api/placesApi";
+import { fetchProductsForReservations } from "../../api/productsApi";
 
 function extractLocalTimeISO(dateString) {
     if (!dateString) return "";
@@ -26,6 +27,8 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
     const [places, setPlaces] = useState([]);
     const [selectedPlaces, setSelectedPlaces] = useState([]);
     const [occupiedPlaces, setOccupiedPlaces] = useState([]);
+    const [products, setProducts] = useState([]);
+    const [selectedProducts, setSelectedProducts] = useState([]);
 
     const [form, setForm] = useState({
         date:
@@ -49,7 +52,7 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
 
     useEffect(() => {
         async function loadPlaces() {
-            const data = await fetchPlaces("939b2325-501f-4f5e-a9bd-e1272e04263e");
+            const data = await fetchPlaces();
             setPlaces(data);
         }
         loadPlaces();
@@ -69,7 +72,6 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
             const end = new Date(`${form.date}T${form.finishTime}:00`).toISOString();
 
             const occupied = await fetchOccupiedPlaces(
-                "939b2325-501f-4f5e-a9bd-e1272e04263e",
                 start,
                 end,
                 reservation?.id
@@ -80,6 +82,25 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
 
         loadOccupied();
     }, [form.date, form.startTime, form.finishTime, reservation?.id]);
+
+    useEffect(() => {
+        async function loadProducts() {
+            try {
+                const data = await fetchProductsForReservations();
+                setProducts(data);
+            } catch (err) {
+                console.error("Failed to load products", err);
+            }
+        }
+
+        loadProducts();
+    }, []);
+
+    useEffect(() => {
+        if (reservation?.products) {
+            setSelectedProducts(reservation.products.map(p => p.id));
+        }
+    }, [reservation]);
 
     function updateField(field, value) {
         setForm((f) => ({ ...f, [field]: value }));
@@ -104,12 +125,12 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
         const payload = {
             name: form.name,
             phoneNumber: form.phone,
-            numberOfPeople: Number(form.people) || 1,
+            numberOfPeople: Number(form.people),
             startTime: startTimeISO.toISOString(),
             endTime: endTimeISO.toISOString(),
-            userId: null,
             places: selectedPlaces,
-            request: form.request || null,
+            products: selectedProducts,
+            request: form.request || null
         };
 
         try {
@@ -129,12 +150,10 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
         <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center">
             <div className="bg-white p-6 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
 
-            <WeeklyCalendar
-                    businessId="939b2325-501f-4f5e-a9bd-e1272e04263e"
+                <WeeklyCalendar
                     selectedDate={form.date}
                     refreshKey={refreshKey}
                     onSelectEmptySlot={(d) => updateField("date", formatDate(d))}
-                    onSelectReservation={(r) => console.log("Clicked reservation", r)}
                 />
 
                 <h2 className="text-xl font-bold my-4">
@@ -242,6 +261,34 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
                                         }}
                                     >
                                         {place.placeName}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </label>
+
+                    <label className="flex flex-col text-sm font-semibold col-span-2">
+                        Select products
+                        <div className="flex flex-wrap gap-2 mt-2">
+                            {products.map(product => {
+                                const selected = selectedProducts.includes(product.id);
+
+                                return (
+                                    <button
+                                        key={product.id}
+                                        type="button"
+                                        className={`px-3 py-1 rounded border ${
+                                            selected ? "bg-blue-600 text-white" : "bg-gray-100"
+                                        }`}
+                                        onClick={() =>
+                                            setSelectedProducts(prev =>
+                                                prev.includes(product.id)
+                                                    ? prev.filter(id => id !== product.id)
+                                                    : [...prev, product.id]
+                                            )
+                                        }
+                                    >
+                                        {product.name}
                                     </button>
                                 );
                             })}
