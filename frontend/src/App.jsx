@@ -64,7 +64,7 @@ function App() {
         {user?.role === "WORKER" && (
           <>
             <Route path="/" element={<StaffHomePage user={user} setUser={setUser} />} />
-            <Route path="/orders" element={<OrderMainPage user={user} setUser={setUser} />} />
+            <Route path="/orders" element={<OrderMainPage />} />
             <Route path="/orders/create" element={<OrderCreationPage />} />
             <Route path="/orders/:id" element={<OrderCreationPage />} />
           </>
