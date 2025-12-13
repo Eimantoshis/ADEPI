@@ -1,17 +1,29 @@
-function formatTimeAgo(epochSeconds) {
+function formatTimeAgo(value) {
+  const createdTime = new Date(value).getTime();
 
+<<<<<<< HEAD
   //pakeista, kad pasaskyta, kada order buvo paskutini karta keista, manau labiau useful nei kada sukurtas order, kad zinotu pries kiek laiko ta stalo apklause
+=======
+>>>>>>> bac5e769b704489f833808998910dcc6326adbfd
   const now = Date.now();
-  const diffMs = now - epochSeconds * 1000;
+  const diffMs = now - createdTime;
   const diffMinutes = Math.floor(diffMs / 60000);
 
   if (diffMinutes < 1) return "Just now";
   if (diffMinutes === 1) return "1 min ago";
-  return `${diffMinutes} mins ago`;
+  if (diffMinutes < 60) return `${diffMinutes} mins ago`;
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours === 1) return "1 hour ago";
+  if (diffHours < 24) return `${diffHours} hours ago`;
+
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return "1 day ago";
+  return `${diffDays} days ago`;
 }
 
 export function OrderListCard({ order, onClick }) {
-  const timeAgo = formatTimeAgo(order.placedAt);
+  const timeAgo = formatTimeAgo(order.createdAt);
 
   return (
     <div

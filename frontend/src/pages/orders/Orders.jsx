@@ -30,7 +30,7 @@ function OrderMainPage({ user }) {
         id: o.id,
         tableName: o.place?.placeName || "Table",
         total: parseFloat(o.price),
-        placedAt: o.dateTime ? Date.parse(o.dateTime) / 1000 : Date.now() / 1000,
+        createdAt: o.dateTime,
       }));
 
         setOrders(mapped);
