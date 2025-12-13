@@ -1,5 +1,5 @@
-import express from "express";
 import dotenv from "dotenv";
+import express from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 
@@ -9,7 +9,6 @@ import placesRoutes from "./routes/places.route.js";
 import productRoutes from './routes/product.route.js';
 import taxesRoutes from './routes/taxes.route.js';
 import orderRoutes from "./routes/order.route.js";
-import placesRoutes from "./routes/places.route.js";
 
 dotenv.config();
 
@@ -37,7 +36,7 @@ app.use("/api/places", placesRoutes);
 // ROUTES -------------------------
 app.use("/api/auth", authRoutes);
 app.use("/api/reservations", reservationsRoute);
-app.use("/api", placesRoutes);
+app.use("/api/places", placesRoutes);
 
 // START SERVER -------------------
 app.listen(PORT, () => {

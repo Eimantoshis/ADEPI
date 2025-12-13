@@ -1,12 +1,14 @@
 import prisma from "../db.js";
 
-const BUSINESS_ID = "939b2325-501f-4f5e-a9bd-e1272e04263e";
-
 /**
  * POST /reservations
  * Create a reservation
  */
 export async function createReservation(req, res) {
+    const businessId = req.user?.businessId;
+    if (!businessId) {
+        return res.status(401).json({ error: "Unauthorized: no business context" });
+    }
     try {
         const {
             name,
@@ -16,12 +18,13 @@ export async function createReservation(req, res) {
             endTime,
             request,
             userId,
-            places
+            places,
+            products
         } = req.body;
 
         const reservation = await prisma.reservation.create({
             data: {
-                businessId: BUSINESS_ID,
+                businessId,
                 name,
                 phoneNumber,
                 numberOfPeople: numberOfPeople ? Number(numberOfPeople) : null,
@@ -32,6 +35,10 @@ export async function createReservation(req, res) {
 
                 places: places?.length
                     ? { connect: places.map(id => ({ id })) }
+                    : undefined,
+
+                products: products?.length
+                    ? { connect: products.map(id => ({ id })) }
                     : undefined
             }
         });
@@ -46,13 +53,17 @@ export async function createReservation(req, res) {
 
 
 /**
- * GET /reservations/by-period?businessId=...&fromDate=...&toDate=...
+ * GET /reservations/by-period?fromDate=...&toDate=...
  */
 export async function getReservationsByPeriod(req, res) {
+    const businessId = req.user?.businessId;
+    if (!businessId) {
+        return res.status(401).json({ error: "Unauthorized: no business context" });
+    }
     try {
-        const { businessId, fromDate, toDate } = req.query;
+        const { fromDate, toDate } = req.query;
 
-        if (!businessId || !fromDate || !toDate) {
+        if (!fromDate || !toDate) {
             return res.status(400).json({ error: "Missing query params" });
         }
 
@@ -63,7 +74,8 @@ export async function getReservationsByPeriod(req, res) {
                 endTime: { lte: new Date(toDate) }
             },
             include: {
-                places: true
+                places: true,
+                products: true,
             },
             orderBy: { startTime: 'asc' }
         });
@@ -77,10 +89,16 @@ export async function getReservationsByPeriod(req, res) {
 }
 
 export async function getAllReservations(req, res) {
+    const businessId = req.user?.businessId;
+    if (!businessId) {
+        return res.status(401).json({ error: "Unauthorized: no business context" });
+    }
     try {
         const reservations = await prisma.reservation.findMany({
+            where: { businessId },
             include: {
-                places: true
+                places: true,
+                products: true,
             },
             orderBy: { startTime: "asc" }
         });
@@ -94,6 +112,10 @@ export async function getAllReservations(req, res) {
 
 // PUT 
 export async function updateReservation(req, res) {
+    const businessId = req.user?.businessId;
+    if (!businessId) {
+        return res.status(401).json({ error: "Unauthorized: no business context" });
+    }
     try {
         const { id } = req.params;
         const {
@@ -104,13 +126,14 @@ export async function updateReservation(req, res) {
             endTime,
             request,
             userId,
-            places
+            places,
+            products
         } = req.body;
 
         const updated = await prisma.reservation.update({
             where: { id },
             data: {
-                businessId: BUSINESS_ID,
+                businessId,
                 name,
                 phoneNumber,
                 numberOfPeople: numberOfPeople ? Number(numberOfPeople) : null,
@@ -122,6 +145,11 @@ export async function updateReservation(req, res) {
                 places: {
                     set: [],
                     connect: places?.map(id => ({ id })) ?? []
+                },
+
+                products: {
+                    set: [],
+                    connect: products?.map(id => ({ id })) ?? []
                 }
             }
         });

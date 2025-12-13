@@ -4,7 +4,7 @@ import prisma from "../db.js";
  * GET /api/businesses/:businessId/places
  * Used In:
  * - reservations page (f.e. Table list)
- * - bendram UI
+ * - Common UI
  */
 export async function getPlacesByBusiness(req, res) {
     const { businessId } = req.params;

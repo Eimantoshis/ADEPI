@@ -4,32 +4,15 @@ import { protectRoute } from "../middleware/protectRoute.js";
 
 const router = express.Router();
 
-/**
- * RESERVATIONS LOGIC
- */
-router.get(
-    "/businesses/:businessId/places",
-    placesController.getPlacesByBusiness
-);
-
-router.get(
-    "/businesses/:businessId/places/occupied",
-    placesController.getOccupiedPlaces
-);
-
-/**
- * ORDERS / POS LOGIKA
- */
 router.use(protectRoute);
 
-router.get(
-    "/places",
-    placesController.getPlaces
-);
+// GET /api/places
+router.get("/", placesController.getPlaces);
 
-router.get(
-    "/places/next-free",
-    placesController.getNextFreePlace
-);
+// GET /api/places/occupied?startTime=...&endTime=...
+router.get("/occupied", placesController.getOccupiedPlaces);
+
+// GET /api/places/next-free
+router.get("/next-free", placesController.getNextFreePlace);
 
 export default router;

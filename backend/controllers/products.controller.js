@@ -344,3 +344,27 @@ export const deleteProduct = async (req, res) => {
         res.status(500).json({ error: "Internal server error" });
     }
 };
+
+export const getProductsForReservations = async (req, res) => {
+    try {
+        const businessId = req.user.businessId;
+
+        const products = await prisma.product.findMany({
+            where: {
+                businessId,
+                status: "AVAILABLE"
+            },
+            select: {
+                id: true,
+                name: true,
+                description: true
+            },
+            orderBy: { name: "asc" }
+        });
+
+        res.status(200).json(products);
+    } catch (error) {
+        console.error("Error in getProductsForReservations", error);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
