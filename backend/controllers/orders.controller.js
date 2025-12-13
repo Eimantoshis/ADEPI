@@ -207,7 +207,7 @@ export const updateOrder = async (req, res) => {
     const { placeId, items, status, payment } = req.body;
 
     if (!items || !Array.isArray(items) || !items.length) {
-      return res.status(400).json({ error: "items are required" });
+      return res.status(400).json({ error: "Items are required" });
     }
 
     const total = items.reduce(
