@@ -1,225 +1,233 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+  // This is your Prisma schema file,
+  // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-generator client {
-  provider = "prisma-client-js"
-  output   = "../prisma/generated/" 
-}
+  generator client {
+    provider = "prisma-client-js"
+    output   = "../prisma/generated/"
+  }
 
-datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
-}
+  datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+  }
 
-//// ENUMS ////////////////////////////////////////////////////////
+  //// ENUMS ////////////////////////////////////////////////////////
 
-enum UserRole {
-  SUPER_ADMIN // Can create businesses and business admins
-  MANAGER
-  BUSINESS_ADMIN // Can manage multiple businesses and create workers
-  WORKER
-}
+  enum UserRole {
+    SUPER_ADMIN // Can create businesses and business admins
+    MANAGER
+    BUSINESS_ADMIN // Can manage multiple businesses and create workers
+    WORKER
+  }
 
   enum OrderStatus {
-  IN_PROGRESS
-  CANCELLED
-  PAID
-  REFUNDED
-}
+    IN_PROGRESS
+    CANCELLED
+    PAID
+    REFUNDED
+  }
 
-enum PaymentType {
-  CASH
-  CARD
-  GIFT_CARD
-}
+  enum PaymentType {
+    CASH
+    CARD
+    GIFT_CARD
+  }
 
-enum PlaceType {
-  TABLE
-  SEAT
-  ROOM
-}
+  enum PlaceType {
+    TABLE
+    SEAT
+    ROOM
+  }
 
-enum ProductStatus {
-  AVAILABLE
-  UNAVAILABLE
-  REMOVED
-}
+  enum ProductStatus {
+    AVAILABLE
+    UNAVAILABLE
+    REMOVED
+  }
 
-enum UserStatus {
-  ACTIVE
-  TERMINATED
-}
+  enum UserStatus {
+    ACTIVE
+    TERMINATED
+  }
 
-//// MODELS ///////////////////////////////////////////////////////
+  //// MODELS ///////////////////////////////////////////////////////
 
-model Business {
-  id          String   @id @default(uuid())
-  name        String
-  country     String
-  address     String
-  owner       String
-  email       String   @unique
-  phoneNumber String
+  model Business {
+    id          String @id @default(uuid())
+    name        String
+    country     String
+    address     String
+    owner       String
+    email       String @unique
+    phoneNumber String
 
-  users        User[]
-  products     Product[]
-  discounts    Discount[]
-  reservations Reservation[]
-  places       Place[]
-  orders       Order[]
-  taxRates     TaxRate[]
-}
+    users        User[]
+    products     Product[]
+    discounts    Discount[]
+    reservations Reservation[]
+    places       Place[]
+    orders       Order[]
+    taxRates     TaxRate[]
+  }
 
-model User {
-  id               String      @id @default(uuid())
-  email            String
-  business         Business?    @relation(fields: [businessId], references: [id])
-  businessId       String?
-  name             String
-  surname          String
-  role             UserRole
-  salary           Decimal?    @db.Decimal(12, 4)
-  employmentStatus UserStatus
-  password         String
-  firstLogin       Boolean
+  model User {
+    id               String     @id @default(uuid())
+    email            String
+    business         Business?  @relation(fields: [businessId], references: [id])
+    businessId       String?
+    name             String
+    surname          String
+    role             UserRole
+    salary           Decimal?   @db.Decimal(12, 4)
+    employmentStatus UserStatus
+    password         String
+    firstLogin       Boolean
 
-  orders       Order[]
-  reservations Reservation[]
-}
+    orders       Order[]
+    reservations Reservation[]
+  }
 
-model Place {
-  id         String     @id @default(uuid())
-  business   Business   @relation(fields: [businessId], references: [id])
-  businessId String
-  placeName  String
-  type       PlaceType
+  model Place {
+    id         String    @id @default(uuid())
+    business   Business  @relation(fields: [businessId], references: [id])
+    businessId String
+    placeName  String
+    type       PlaceType
 
-  reservations Reservation[]   // m:n with Reservation
-}
+    reservations Reservation[] // m:n with Reservation
+    orders       Order[]
+  }
 
-model TaxRate {
-  id            String   @id @default(uuid())
-  business      Business @relation(fields: [businessId], references: [id])
-  businessId    String
-  title         String
-  value         Decimal  @db.Decimal(12, 4)
-  effectiveFrom DateTime
-  effectiveTo   DateTime?
-  country       String
-  region        String?
+  model TaxRate {
+    id            String    @id @default(uuid())
+    business      Business  @relation(fields: [businessId], references: [id])
+    businessId    String
+    title         String
+    value         Decimal   @db.Decimal(12, 4)
+    effectiveFrom DateTime
+    effectiveTo   DateTime?
+    country       String
+    region        String?
 
-  products Product[]
-}
+    products Product[]
+  }
 
-model Product {
-  id          String    @id @default(uuid())
-  business    Business  @relation(fields: [businessId], references: [id])
-  businessId  String
-  tax         TaxRate   @relation(fields: [taxRateId], references: [id])
-  taxRateId   String
-  price       Decimal   @db.Decimal(12, 4)
-  name        String
-  description String?
-  status      ProductStatus
+  model Product {
+    id          String        @id @default(uuid())
+    business    Business      @relation(fields: [businessId], references: [id])
+    businessId  String
+    tax         TaxRate       @relation(fields: [taxRateId], references: [id])
+    taxRateId   String
+    price       Decimal       @db.Decimal(12, 4)
+    name        String
+    description String?
+    status      ProductStatus
 
-  variationGroups ProductVariationGroup[]
-  orderItems      OrderItem[]
-  discounts       Discount[]   @relation("ProductDiscounts")
-  reservations    Reservation[] @relation("ReservationProducts")
-}
+    variationGroups ProductVariationGroup[]
+    orderItems      OrderItem[]
+    discounts       Discount[]              @relation("ProductDiscounts")
+    reservations    Reservation[]           @relation("ReservationProducts")
+  }
 
-model ProductVariationGroup {
-  id        String    @id @default(uuid())
-  product   Product   @relation(fields: [productId], references: [id])
-  productId String
-  group     String
+  model ProductVariationGroup {
+    id        String  @id @default(uuid())
+    product   Product @relation(fields: [productId], references: [id])
+    productId String
+    group     String
 
-  variations ProductVariation[]
-}
+    variations ProductVariation[]
+  }
 
-model ProductVariation {
-  id            String                @id @default(uuid())
-  option        String
-  priceModifier Decimal               @db.Decimal(12, 4)
-  group         ProductVariationGroup @relation(fields: [groupId], references: [id])
-  groupId       String
+  model ProductVariation {
+    id            String                @id @default(uuid())
+    option        String
+    priceModifier Decimal               @db.Decimal(12, 4)
+    group         ProductVariationGroup @relation(fields: [groupId], references: [id])
+    groupId       String
 
-  orderItems OrderItem[]
-}
+    orderItems OrderItem[]
+  }
 
-model Discount {
-  id                     String    @id @default(uuid())
-  business               Business  @relation(fields: [businessId], references: [id])
-  businessId             String
-  startDate              DateTime
-  endDate                DateTime?
-  percentDiscount        Boolean
-  amount                 Decimal   @db.Decimal(12, 4)
-  individualItemDiscount Boolean
+  model Discount {
+    id                     String    @id @default(uuid())
+    business               Business  @relation(fields: [businessId], references: [id])
+    businessId             String
+    startDate              DateTime
+    endDate                DateTime?
+    percentDiscount        Boolean
+    amount                 Decimal   @db.Decimal(12, 4)
+    individualItemDiscount Boolean
 
-  products   Product[]   @relation("ProductDiscounts")
-  orders     Order[]     @relation("OrderDiscount")
-  orderItems OrderItem[] @relation("OrderItemDiscount")
-}
+    products   Product[]   @relation("ProductDiscounts")
+    orders     Order[]     @relation("OrderDiscount")
+    orderItems OrderItem[] @relation("OrderItemDiscount")
+  }
 
-model Order {
-  id             String       @id @default(uuid())
-  user           User         @relation(fields: [userId], references: [id])
-  userId         String
-  business       Business     @relation(fields: [businessId], references: [id])
-  businessId     String
-  discount       Discount?    @relation("OrderDiscount", fields: [discountId], references: [id])
-  discountId     String?
-  price          Decimal      @db.Decimal(12, 4)
-  dateTime       DateTime
-  status         OrderStatus
-  specialRequest String?
+  model Order {
+    id             String      @id @default(uuid())
+    user           User        @relation(fields: [userId], references: [id])
+    userId         String
+    business       Business    @relation(fields: [businessId], references: [id])
+    businessId     String
+    discount       Discount?   @relation("OrderDiscount", fields: [discountId], references: [id])
+    discountId     String?
+    price          Decimal     @db.Decimal(12, 4)
+    dateTime       DateTime
+    status         OrderStatus
+    specialRequest String?
 
-  items    OrderItem[]
-  payments OrderPayment[]
-}
+    //cia kad butu tie stalai prie orders
+    place   Place  @relation(fields: [placeId], references: [id])
+    placeId String
 
-model OrderItem {
-  id         String    @id @default(uuid())
-  order      Order     @relation(fields: [orderId], references: [id])
-  orderId    String
-  product    Product   @relation(fields: [productId], references: [id])
-  productId  String
-  discount   Discount? @relation("OrderItemDiscount", fields: [discountId], references: [id])
-  discountId String?
-  amount     Int
-  price      Decimal   @db.Decimal(12, 4)
+    items    OrderItem[]
+    payments OrderPayment[]
+  }
 
-  variations ProductVariation[]
-  payment    OrderPayment? @relation(fields: [paymentId], references: [id])
-  paymentId  String?
-}
+  model OrderItem {
+    id         String    @id @default(uuid())
+    order      Order     @relation(fields: [orderId], references: [id])
+    orderId    String
+    product    Product   @relation(fields: [productId], references: [id])
+    productId  String
+    discount   Discount? @relation("OrderItemDiscount", fields: [discountId], references: [id])
+    discountId String?
+    amount     Int
+    price      Decimal   @db.Decimal(12, 4)
 
-model OrderPayment {
-  id          String       @id @default(uuid())
-  order       Order        @relation(fields: [orderId], references: [id])
-  orderId     String
-  paymentSum  Decimal      @db.Decimal(12, 4)
-  paymentType PaymentType
-  dateTime    DateTime
-  tip         Decimal?     @db.Decimal(12, 4)
+    variations ProductVariation[]
+    payment    OrderPayment?      @relation(fields: [paymentId], references: [id])
+    paymentId  String?
+  }
 
-  items OrderItem[]
-}
+  model OrderPayment {
+    id          String      @id @default(uuid())
+    order       Order       @relation(fields: [orderId], references: [id])
+    orderId     String
+    paymentSum  Decimal     @db.Decimal(12, 4)
+    paymentType PaymentType
+    dateTime    DateTime
+    tip         Decimal?    @db.Decimal(12, 4)
 
-model Reservation {
-  id             String     @id @default(uuid())
-  user           User?      @relation(fields: [userId], references: [id])
-  userId         String?
-  business       Business   @relation(fields: [businessId], references: [id])
-  businessId     String
-  name           String
-  phoneNumber    String
-  numberOfPeople Int?
-  startTime      DateTime
-  endTime        DateTime
-  request        String?
+    items OrderItem[]
+  }
 
-  products Product[] @relation("ReservationProducts")
-  places   Place[]   // m:n with Place
-}
+  model Reservation {
+    id             String     @id @default(uuid())
+    user           User?      @relation(fields: [userId], references: [id])
+    userId         String?
+    business       Business   @relation(fields: [businessId], references: [id])
+    businessId     String
+
+    name           String
+    phoneNumber    String
+    numberOfPeople Int?
+    startTime      DateTime
+    endTime        DateTime
+    request        String?
+    
+    places   Place[]   // m:n with Place
+
+    products Product[] @relation("ReservationProducts")
+  }
+

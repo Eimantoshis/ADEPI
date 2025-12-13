@@ -12,6 +12,10 @@ import ProductsMainPage from './pages/products/ProductsMainPage.jsx';
 import ProductCreationPage from './pages/products/ProductCreationPage.jsx';
 import ProductEditPage from './pages/products/ProductEditPage.jsx';
 
+// Order pages
+import OrderMainPage from './pages/orders/Orders.jsx';
+import OrderCreationPage from './pages/orders/OrderCreationPage.jsx';
+
 import Staff from './pages/Staff.jsx';
 import Business from './pages/Business.jsx';
 import Taxes from './pages/Taxes.jsx';
@@ -60,7 +64,12 @@ function App() {
 
         {/* STAFF ROUTES */}
         {user?.role === "WORKER" && (
-          <Route path="/" element={<StaffHomePage user={user} setUser={setUser} />} />
+          <>
+            <Route path="/" element={<StaffHomePage user={user} setUser={setUser} />} />
+            <Route path="/orders" element={<OrderMainPage />} />
+            <Route path="/orders/create" element={<OrderCreationPage />} />
+            <Route path="/orders/:id" element={<OrderCreationPage />} />
+          </>
         )}
 
         {/* MANAGER ROUTES */}
@@ -70,12 +79,16 @@ function App() {
             <Route path="/products" element={<ProductsMainPage />} />
             <Route path="/products/add" element={<ProductCreationPage />} />
             <Route path="/products/:id" element={<ProductEditPage />} />
+            <Route path="/orders" element={<OrderMainPage />} />
+            <Route path="/orders/create" element={<OrderCreationPage />} />
+            <Route path="/orders/:id" element={<OrderCreationPage />} />
           </>
         )}
 
         {/* OWNER ROUTES */}
         {user?.role === "BUSINESS_ADMIN" && (
           <>
+            <Route path="/orders" element={<OrderMainPage />} />
             <Route path="/" element={<OwnerHomePage user={user} setUser={setUser} />} />
             <Route 
               path="/business" 
@@ -98,6 +111,8 @@ function App() {
                 />
               } 
             />
+            <Route path="/orders/create" element={<OrderCreationPage />} />
+            <Route path="/orders/:id" element={<OrderCreationPage />} />
             <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
             <Route path="/taxes" element={<Taxes user={user} />} />
           </>
@@ -138,6 +153,7 @@ function App() {
                 />
               } 
             />
+            <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
           </>
         )}
 
