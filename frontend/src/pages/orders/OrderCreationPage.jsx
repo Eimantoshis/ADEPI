@@ -107,9 +107,9 @@ function OrderCreationPage({}) {
     fetchPlaces();
   }, []);
 
-  // naujam order - pirmas laisvas place
+  //new order - first free place
   useEffect(() => {
-    if (!isCreateMode) return; //neleidzia jau dabartiniams orders keisti
+    if (!isCreateMode) return; //for created orders table change is impossible
 
     const fetchNextFree = async () => {
       try {
@@ -306,7 +306,7 @@ function OrderCreationPage({}) {
       }
     };
 
-    if (!orderItems.length || !selectedPlaceId) {
+    if (!selectedPlaceId) {
       goBack();
       return;
     }
@@ -437,7 +437,7 @@ function OrderCreationPage({}) {
     return <p>Error loading places: {placesError}</p>;
   }
 
-  //jeigu nera laisvu vietu, rodo sita screen
+  //no free tables - screen that says that
   if (isCreateMode && noFreePlace) {
     return (
       <div className="h-screen flex flex-col">

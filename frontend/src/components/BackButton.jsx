@@ -5,18 +5,18 @@ export function BackButton({ onClick, to }) { //kad veiktu button issaugoti orde
 
     const handleClick = () => {
             if (onClick) {
-                //jeigu komanda, naudoju orders, kad išsaugotų order į database
+                //button now can have functions, not jsut back, used in orders to save them
                 onClick();
                 return;
             }
 
             if (to) {
-                //orderiuose, kai išsaugai order'į, paspaudus back grąžina į edit page, o ne main, tai čia, kad specific grąžintų
+                //used, if button needs to go to specific page in edge cases, like orders, when saved, -1 goes back to edit screen and not main page
                 navigate(to);
                 return;
             }
 
-            //jeigu jokio parametro, tai tada tsg -1, kaip go back 
+            //no param, then works as go 1 page back
 
             navigate(-1);
         };
