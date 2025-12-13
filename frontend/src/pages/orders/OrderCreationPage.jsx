@@ -6,7 +6,7 @@ import { BackButton } from "../../components/BackButton";
 import { OrderVariationModal } from "../../components/orders/OrderVariationModal";
 import { OrderPaymentModal } from "../../components/orders/OrderPaymentModal";
 
-function OrderCreationPage({}) {
+function OrderCreationPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { id: routeOrderId } = useParams();
