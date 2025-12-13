@@ -3,7 +3,7 @@ import { User, ArrowLeft, AlertCircle, CheckCircle, X, Building2 } from 'lucide-
 import { BackButton } from '../components/BackButton';
 import { useNavigate, useLocation} from 'react-router-dom';
 
-function Staff({ user, selectedBusiness }) {
+function Staff({ user, selectedBusiness, setSelectedBusiness }) {
     const [employees, setEmployees] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');

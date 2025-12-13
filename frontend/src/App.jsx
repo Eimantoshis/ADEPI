@@ -113,7 +113,6 @@ function App() {
             />
             <Route path="/orders/create" element={<OrderCreationPage />} />
             <Route path="/orders/:id" element={<OrderCreationPage />} />
-            <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
             <Route path="/taxes" element={<Taxes user={user} />} />
           </>
         )}
