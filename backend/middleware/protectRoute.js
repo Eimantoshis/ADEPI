@@ -23,15 +23,8 @@ export const protectRoute = async (req, res, next) => {
                 name: true,
                 surname: true,
                 role: true,
-                employerBusinessId: true,
-                employerBusiness: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true
-                    }
-                },
-                ownedBusinesses: {
+                businessId: true,
+                business: {
                     select: {
                         id: true,
                         name: true,

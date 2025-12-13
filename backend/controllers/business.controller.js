@@ -9,7 +9,7 @@ const roleHierarchy = {
     'WORKER': 1
 };
 
-// BUSINESS_ADMIN creates and becomes the owner
+// BUSINESS_ADMIN creates and becomes the owner (owner field stores their ID as string)
 export const createBusiness = async (req, res) => {
     try {
         const { 
@@ -43,7 +43,6 @@ export const createBusiness = async (req, res) => {
             return res.status(400).json({ error: "Business email already exists" });
         }
 
-        // Create the business with the current user as owner
         const business = await prisma.business.create({
             data: {
                 name: businessName,
@@ -51,24 +50,33 @@ export const createBusiness = async (req, res) => {
                 address,
                 email: businessEmail,
                 phoneNumber,
-                ownerId: req.user.id
-            },
-            include: {
-                owner: {
-                    select: {
-                        id: true,
-                        email: true,
-                        name: true,
-                        surname: true,
-                        role: true
-                    }
-                }
+                owner: req.user.id 
+            }
+        });
+
+        // Update user's businessId to link them to this business
+        await prisma.user.update({
+            where: { id: req.user.id },
+            data: { businessId: business.id }
+        });
+
+        const ownerDetails = await prisma.user.findUnique({
+            where: { id: req.user.id },
+            select: {
+                id: true,
+                email: true,
+                name: true,
+                surname: true,
+                role: true
             }
         });
 
         res.status(201).json({
             message: "Business created successfully",
-            business
+            business: {
+                ...business,
+                ownerDetails
+            }
         });
 
     } catch (error) {
@@ -88,50 +96,84 @@ export const getAllBusinesses = async (req, res) => {
         if (req.user.role === 'SUPER_ADMIN') {
             // Super admins can see all businesses
             businesses = await prisma.business.findMany({
-                include: {
-                    owner: {
+                orderBy: {
+                    name: 'asc'
+                }
+            });
+
+            const businessesWithOwners = await Promise.all(
+                businesses.map(async (business) => {
+                    const owner = await prisma.user.findUnique({
+                        where: { id: business.owner },
                         select: {
                             id: true,
                             name: true,
                             surname: true,
                             email: true
                         }
-                    },
-                    _count: {
-                        select: {
-                            users: true
+                    });
+                    
+                    // Calculate employee count excluding the owner
+                    const employeeCount = await prisma.user.count({
+                        where: {
+                            businessId: business.id,
+                            NOT: {
+                                id: business.owner
+                            }
                         }
-                    }
-                },
-                orderBy: {
-                    name: 'asc'
-                }
-            });
+                    });
+                    
+                    return {
+                        ...business,
+                        owner: owner || null,
+                        _count: {
+                            users: employeeCount
+                        }
+                    };
+                })
+            );
+
+            businesses = businessesWithOwners;
+
         } else if (req.user.role === 'BUSINESS_ADMIN') {
             // Business admins can only see businesses they own
             businesses = await prisma.business.findMany({
                 where: {
-                    ownerId: req.user.id
-                },
-                include: {
-                    owner: {
-                        select: {
-                            id: true,
-                            name: true,
-                            surname: true,
-                            email: true
-                        }
-                    },
-                    _count: {
-                        select: {
-                            users: true
-                        }
-                    }
+                    owner: req.user.id
                 },
                 orderBy: {
                     name: 'asc'
                 }
             });
+
+            const businessesWithOwners = await Promise.all(
+                businesses.map(async (business) => {
+                    const employeeCount = await prisma.user.count({
+                        where: {
+                            businessId: business.id,
+                            NOT: {
+                                id: business.owner
+                            }
+                        }
+                    });
+                    
+                    return {
+                        ...business,
+                        owner: {
+                            id: req.user.id,
+                            name: req.user.name,
+                            surname: req.user.surname,
+                            email: req.user.email
+                        },
+                        _count: {
+                            users: employeeCount
+                        }
+                    };
+                })
+            );
+
+            businesses = businessesWithOwners;
+
         } else {
             return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
         }
@@ -155,7 +197,7 @@ export const getBusinessById = async (req, res) => {
         
         // Business admins can only view businesses they own
         if (req.user.role === 'BUSINESS_ADMIN') {
-            whereClause.ownerId = req.user.id;
+            whereClause.owner = req.user.id;
         } else if (req.user.role !== 'SUPER_ADMIN') {
             return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
         }
@@ -163,15 +205,6 @@ export const getBusinessById = async (req, res) => {
         const business = await prisma.business.findFirst({
             where: whereClause,
             include: {
-                owner: {
-                    select: {
-                        id: true,
-                        name: true,
-                        surname: true,
-                        email: true,
-                        role: true
-                    }
-                },
                 users: {
                     select: {
                         id: true,
@@ -189,8 +222,23 @@ export const getBusinessById = async (req, res) => {
         if (!business) {
             return res.status(404).json({ error: "Business not found or access denied" });
         }
+        const owner = await prisma.user.findUnique({
+            where: { id: business.owner },
+            select: {
+                id: true,
+                name: true,
+                surname: true,
+                email: true,
+                role: true
+            }
+        });
 
-        res.status(200).json({ business });
+        res.status(200).json({ 
+            business: {
+                ...business,
+                owner
+            }
+        });
     } catch (error) {
         console.log("Error in getBusinessById controller", error.message);
         res.status(500).json({ error: "Internal server error" });
@@ -210,7 +258,7 @@ export const updateBusiness = async (req, res) => {
         
         // Business admins can only update businesses they own
         if (req.user.role === 'BUSINESS_ADMIN') {
-            whereClause.ownerId = req.user.id;
+            whereClause.owner = req.user.id;
         } else if (req.user.role !== 'SUPER_ADMIN') {
             return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
         }
@@ -242,7 +290,6 @@ export const updateBusiness = async (req, res) => {
             }
         }
 
-        // Build update data
         const updateData = {};
         if (name) updateData.name = name;
         if (country) updateData.country = country;
@@ -278,7 +325,7 @@ export const deleteBusiness = async (req, res) => {
         
         // Business admins can only delete businesses they own
         if (req.user.role === 'BUSINESS_ADMIN') {
-            whereClause.ownerId = req.user.id;
+            whereClause.owner = req.user.id; 
         } else if (req.user.role !== 'SUPER_ADMIN') {
             return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
         }
@@ -335,24 +382,31 @@ export const getBusinessUsers = async (req, res) => {
             return res.status(401).json({ error: "Unauthorized" });
         }
 
-        if (req.user.role === 'BUSINESS_ADMIN') {
-            const business = await prisma.business.findFirst({
-                where: {
-                    id,
-                    ownerId: req.user.id
-                }
-            });
+        // Get the business first to check ownership
+        const business = await prisma.business.findUnique({
+            where: { id }
+        });
 
-            if (!business) {
+        if (!business) {
+            return res.status(404).json({ error: "Business not found" });
+        }
+
+        // Verify access rights
+        if (req.user.role === 'BUSINESS_ADMIN') {
+            if (business.owner !== req.user.id) {
                 return res.status(403).json({ error: "Forbidden: You don't own this business" });
             }
         } else if (req.user.role !== 'SUPER_ADMIN') {
             return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
         }
 
+        // Get users assigned to this business, excluding the owner
         const users = await prisma.user.findMany({
             where: {
-                employerBusinessId: id
+                businessId: id,
+                NOT: {
+                    id: business.owner // Exclude the business owner
+                }
             },
             select: {
                 id: true,
@@ -363,28 +417,42 @@ export const getBusinessUsers = async (req, res) => {
                 salary: true,
                 employmentStatus: true,
                 firstLogin: true,
-                employerBusinessId: true,
-                employerBusiness: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true
-                    }
-                },
-                ownedBusinesses: {
+                businessId: true,
+                business: {
                     select: {
                         id: true,
                         name: true,
                         email: true
                     }
                 }
-            },
-            orderBy: {
-                role: 'desc'
             }
         });
 
-        const sortedUsers = users.sort((a, b) => 
+        const usersWithOwnedBusinesses = await Promise.all(
+            users.map(async (user) => {
+                if (user.role === 'BUSINESS_ADMIN') {
+                    const ownedBusinesses = await prisma.business.findMany({
+                        where: { owner: user.id },
+                        select: {
+                            id: true,
+                            name: true,
+                            email: true
+                        }
+                    });
+                    return {
+                        ...user,
+                        ownedBusinesses,
+                        employerBusiness: user.business
+                    };
+                }
+                return {
+                    ...user,
+                    employerBusiness: user.business
+                };
+            })
+        );
+
+        const sortedUsers = usersWithOwnedBusinesses.sort((a, b) => 
             roleHierarchy[b.role] - roleHierarchy[a.role]
         );
 
@@ -395,10 +463,9 @@ export const getBusinessUsers = async (req, res) => {
     }
 };
 
-
 export const transferBusinessOwnership = async (req, res) => {
     try {
-        const { id } = req.params; // businessId from URL params
+        const { id } = req.params;
         const { newOwnerId } = req.body;
 
         if (!req.user) {
@@ -422,6 +489,11 @@ export const transferBusinessOwnership = async (req, res) => {
             return res.status(403).json({ error: "Forbidden: Only super admins can transfer ownership" });
         }
 
+        // Can't transfer to yourself (current owner)
+        if (newOwnerId === business.owner) {
+            return res.status(400).json({ error: "Business is already owned by this user" });
+        }
+
         // Verify new owner exists and has BUSINESS_ADMIN role
         const newOwner = await prisma.user.findUnique({
             where: { id: newOwnerId }
@@ -435,32 +507,44 @@ export const transferBusinessOwnership = async (req, res) => {
             return res.status(400).json({ error: "New owner must have BUSINESS_ADMIN role" });
         }
 
-        if (newOwner.employerBusinessId) {
-            return res.status(400).json({ 
-                error: "Cannot transfer ownership to a user who is currently assigned to a business as an employee" 
-            });
-        }
+        const oldOwnerId = business.owner;
 
+        // Update the business owner field
         const updatedBusiness = await prisma.business.update({
             where: { id },
             data: {
-                ownerId: newOwnerId
-            },
-            include: {
-                owner: {
-                    select: {
-                        id: true,
-                        name: true,
-                        surname: true,
-                        email: true
-                    }
-                }
+                owner: newOwnerId
+            }
+        });
+
+        // Remove old owner's businessId (break the bond)
+        await prisma.user.update({
+            where: { id: oldOwnerId },
+            data: { businessId: null }
+        });
+
+        // Set new owner's businessId (create the bond)
+        await prisma.user.update({
+            where: { id: newOwnerId },
+            data: { businessId: id }
+        });
+
+        const ownerDetails = await prisma.user.findUnique({
+            where: { id: newOwnerId },
+            select: {
+                id: true,
+                name: true,
+                surname: true,
+                email: true
             }
         });
 
         res.status(200).json({
             message: "Business ownership transferred successfully",
-            business: updatedBusiness
+            business: {
+                ...updatedBusiness,
+                owner: ownerDetails
+            }
         });
 
     } catch (error) {

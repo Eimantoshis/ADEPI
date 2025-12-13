@@ -57,12 +57,11 @@ model Business {
   name        String
   country     String
   address     String
-  owner       User    @relation("BusinessOwner", fields: [ownerId], references: [id])
-  ownerId     String
+  owner       String
   email       String   @unique
   phoneNumber String
 
-  users        User[]   @relation("BusinessEmployees")
+  users        User[]
   products     Product[]
   discounts    Discount[]
   reservations Reservation[]
@@ -74,6 +73,8 @@ model Business {
 model User {
   id               String      @id @default(uuid())
   email            String
+  business         Business?    @relation(fields: [businessId], references: [id])
+  businessId       String?
   name             String
   surname          String
   role             UserRole
@@ -81,13 +82,6 @@ model User {
   employmentStatus UserStatus
   password         String
   firstLogin       Boolean
-
-  // BUSINESS_ADMIN
-  ownedBusinesses   Business[] @relation("BusinessOwner")
-
-  // MANAGER, WORKER
-  employerBusiness    Business?  @relation("BusinessEmployees", fields: [employerBusinessId], references: [id])
-  employerBusinessId  String?
 
   orders       Order[]
   reservations Reservation[]

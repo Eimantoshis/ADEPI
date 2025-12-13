@@ -280,6 +280,19 @@ function Business({ user, setUser, setSelectedBusiness }) {
         return 'Unknown Owner';
     };
 
+    // Filter out current owner from available admins
+    const getEligibleAdmins = () => {
+        if (!transferringBusiness) return availableAdmins;
+        
+        return availableAdmins.filter(admin => {
+            const ownerId = typeof transferringBusiness.owner === 'string' 
+                ? transferringBusiness.owner 
+                : transferringBusiness.owner?.id;
+            
+            return admin.id !== ownerId;
+        });
+    };
+
     return (
         <div className="min-h-screen bg-gray-50 p-8">
             <div className="max-w-4xl mx-auto mb-8">
@@ -550,20 +563,15 @@ function Business({ user, setUser, setSelectedBusiness }) {
                                 className="w-full px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
                             >
                                 <option value="">Select a Business Admin...</option>
-                                {availableAdmins.map((admin) => (
-                                    <option 
-                                        key={admin.id} 
-                                        value={admin.id}
-                                        disabled={admin.id === transferringBusiness.ownerId}
-                                    >
+                                {getEligibleAdmins().map((admin) => (
+                                    <option key={admin.id} value={admin.id}>
                                         {admin.name} {admin.surname} ({admin.email})
-                                        {admin.id === transferringBusiness.ownerId && ' (Current Owner)'}
                                     </option>
                                 ))}
                             </select>
-                            {availableAdmins.length === 0 && (
+                            {getEligibleAdmins().length === 0 && (
                                 <p className="mt-2 text-sm text-red-600">
-                                    No available business admins found. Create a business admin first.
+                                    No other business admins available for transfer.
                                 </p>
                             )}
                         </div>

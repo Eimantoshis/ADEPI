@@ -13,7 +13,7 @@ function Staff({ user, selectedBusiness }) {
     const [showConfirmDialog, setShowConfirmDialog] = useState(false);
     const [confirmAction, setConfirmAction] = useState(null);
     const [showSuccessPopup, setShowSuccessPopup] = useState(false);
-    const [successMessage, setSuccessMessage] = useState('');ß
+    const [successMessage, setSuccessMessage] = useState('');
     
     const [editingEmployee, setEditingEmployee] = useState(null);
     const [formData, setFormData] = useState({

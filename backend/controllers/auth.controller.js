@@ -15,6 +15,32 @@ const canManageRole = (userRole, targetRole) => {
     return roleHierarchy[userRole] > roleHierarchy[targetRole];
 };
 
+// Helper function to format user response based on role
+const formatUserResponse = async (user) => {
+    if (user.role === 'BUSINESS_ADMIN') {
+        const ownedBusinesses = await prisma.business.findMany({
+            where: { owner: user.id },
+            select: {
+                id: true,
+                name: true,
+                email: true
+            }
+        });
+
+        const { business, businessId, password, ...rest } = user;
+        return {
+            ...rest,
+            ownedBusinesses
+        };
+    } else {
+        const { business, businessId, password, ...rest } = user;
+        return {
+            ...rest,
+            employerBusiness: business
+        };
+    }
+};
+
 export const signupSuperAdmin = async (req, res) => {
     try {
         const { email, name, surname, password, supAdminKey } = req.body;
@@ -118,13 +144,9 @@ export const createUser = async (req, res) => {
             role,
             employmentStatus: "ACTIVE",
             firstLogin: true,
-            salary: salary ? parseFloat(salary) : null
+            salary: salary ? parseFloat(salary) : null,
+            businessId: (role === 'MANAGER' || role === 'WORKER') && businessId ? businessId : null
         };
-
-        // Only MANAGER and WORKER can be assigned to a business as employees
-        if ((role === "MANAGER" || role === "WORKER") && businessId) {
-            userData.employerBusinessId = businessId;
-        }
 
         const newUser = await prisma.user.create({
             data: userData,
@@ -136,15 +158,7 @@ export const createUser = async (req, res) => {
                 role: true,
                 salary: true,
                 firstLogin: true,
-                employerBusinessId: true,
-                employerBusiness: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true
-                    }
-                },
-                ownedBusinesses: {
+                business: {
                     select: {
                         id: true,
                         name: true,
@@ -154,9 +168,11 @@ export const createUser = async (req, res) => {
             }
         });
 
+        const formattedUser = await formatUserResponse(newUser);
+
         res.status(201).json({
             message: "User created successfully",
-            user: newUser
+            user: formattedUser
         });
 
     } catch (error) {
@@ -172,40 +188,78 @@ export const getAllUsers = async (req, res) => {
         }
 
         const currentUserLevel = roleHierarchy[req.user.role];
+        let users;
 
-        const users = await prisma.user.findMany({
-            where: {
-                role: {
-                    in: Object.keys(roleHierarchy).filter(
-                        role => roleHierarchy[role] < currentUserLevel
-                    )
-                }
-            },
-            select: {
-                id: true,
-                email: true,
-                name: true,
-                surname: true,
-                role: true,
-                salary: true,
-                firstLogin: true,
-                employerBusinessId: true,
-                employerBusiness: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true
+        if (req.user.role === 'SUPER_ADMIN') {
+            users = await prisma.user.findMany({
+                where: {
+                    role: {
+                        in: Object.keys(roleHierarchy).filter(
+                            role => roleHierarchy[role] < currentUserLevel
+                        )
                     }
                 },
-                ownedBusinesses: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true
+                select: {
+                    id: true,
+                    email: true,
+                    name: true,
+                    surname: true,
+                    role: true,
+                    salary: true,
+                    firstLogin: true,
+                    business: {
+                        select: {
+                            id: true,
+                            name: true,
+                            email: true
+                        }
+                    }
+                },
+            });
+
+            const usersFormatted = await Promise.all(
+                users.map(user => formatUserResponse(user))
+            );
+
+            users = usersFormatted;
+
+        } else if (req.user.role === 'BUSINESS_ADMIN') {
+            const ownedBusinesses = await prisma.business.findMany({
+                where: { owner: req.user.id },
+                select: { id: true }
+            });
+
+            const businessIds = ownedBusinesses.map(b => b.id);
+
+            users = await prisma.user.findMany({
+                where: {
+                    businessId: { in: businessIds },
+                    role: { in: ['MANAGER', 'WORKER'] }
+                },
+                select: {
+                    id: true,
+                    email: true,
+                    name: true,
+                    surname: true,
+                    role: true,
+                    salary: true,
+                    firstLogin: true,
+                    business: {
+                        select: {
+                            id: true,
+                            name: true,
+                            email: true
+                        }
                     }
                 }
-            }
-        });
+            });
+
+            users = await Promise.all(
+                users.map(user => formatUserResponse(user))
+            );
+        } else {
+            return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+        }
 
         const sortedUsers = users.sort((a, b) => 
             roleHierarchy[b.role] - roleHierarchy[a.role]
@@ -275,17 +329,11 @@ export const setPassword = async (req, res) => {
                 surname: true,
                 role: true,
                 firstLogin: true,
-                employerBusinessId: true,
-                employerBusiness: {
+                business: {
                     select: {
                         id: true,
-                        name: true
-                    }
-                },
-                ownedBusinesses: {
-                    select: {
-                        id: true,
-                        name: true
+                        name: true,
+                        email: true
                     }
                 }
             }
@@ -312,18 +360,11 @@ export const setPassword = async (req, res) => {
 
         generateTokenAndSetCookie(user.id, res);
 
+        const formattedUser = await formatUserResponse(user);
+
         res.status(200).json({
             message: "Password set successfully",
-            user: {
-                id: user.id,
-                email: user.email,
-                name: user.name,
-                surname: user.surname,
-                role: user.role,
-                employerBusinessId: user.employerBusinessId,
-                employerBusiness: user.employerBusiness,
-                ownedBusinesses: user.ownedBusinesses
-            }
+            user: formattedUser
         });
 
     } catch (error) {
@@ -350,15 +391,7 @@ export const login = async (req, res) => {
                 role: true,
                 password: true,
                 firstLogin: true,
-                employerBusinessId: true,
-                employerBusiness: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true
-                    }
-                },
-                ownedBusinesses: {
+                business: {
                     select: {
                         id: true,
                         name: true,
@@ -387,10 +420,9 @@ export const login = async (req, res) => {
 
         generateTokenAndSetCookie(user.id, res);
 
-        // Remove password from response
-        const { password: _, ...userWithoutPassword } = user;
+        const formattedUser = await formatUserResponse(user);
 
-        res.status(200).json(userWithoutPassword);
+        res.status(200).json(formattedUser);
 
     } catch (error) {
         console.log("Error in login controller", error.message);
@@ -418,17 +450,7 @@ export const getAuthUser = async (req, res) => {
                 name: true,
                 surname: true,
                 role: true,
-                employerBusinessId: true,
-                employerBusiness: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true,
-                        address: true,
-                        country: true
-                    }
-                },
-                ownedBusinesses: {
+                business: {
                     select: {
                         id: true,
                         name: true,
@@ -439,8 +461,10 @@ export const getAuthUser = async (req, res) => {
                 }
             }
         });
+
+        const formattedUser = await formatUserResponse(user);
         
-        res.status(200).json({ user });
+        res.status(200).json({ user: formattedUser });
     } catch (error) {
         console.log("Error in getAuthUser controller", error.message);
         res.status(500).json({ error: "Internal server error" });
@@ -470,21 +494,22 @@ export const updateUser = async (req, res) => {
             });
         }
 
+        // Check if changing from BUSINESS_ADMIN who owns businesses
         if (userToUpdate.role === 'BUSINESS_ADMIN' && role && role !== 'BUSINESS_ADMIN') {
             const ownedCount = await prisma.business.count({
-                where: { ownerId: userToUpdate.id }
+                where: { owner: userToUpdate.id }
             });
 
             if (ownedCount > 0) {
                 return res.status(400).json({
-                    error: "Cannot change role of a Business Admin who manages businesses. Transfer ownership first."
+                    error: "Cannot change role of a Business Admin who owns businesses. Transfer ownership first."
                 });
             }
         }
 
-        // NEW VALIDATION: Prevent promoting to BUSINESS_ADMIN if user is assigned to a business
+        // Prevent promoting to BUSINESS_ADMIN if user is assigned to a business
         if (role && role === 'BUSINESS_ADMIN' && userToUpdate.role !== 'BUSINESS_ADMIN') {
-            if (userToUpdate.employerBusinessId) {
+            if (userToUpdate.businessId) {
                 return res.status(400).json({
                     error: "Cannot promote to Business Admin while user is assigned to a business."
                 });
@@ -540,15 +565,7 @@ export const updateUser = async (req, res) => {
                 role: true,
                 salary: true,
                 firstLogin: true,
-                employerBusinessId: true,
-                employerBusiness: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true
-                    }
-                },
-                ownedBusinesses: {
+                business: {
                     select: {
                         id: true,
                         name: true,
@@ -558,9 +575,11 @@ export const updateUser = async (req, res) => {
             }
         });
 
+        const formattedUser = await formatUserResponse(updatedUser);
+
         res.status(200).json({
             message: "User updated successfully",
-            user: updatedUser
+            user: formattedUser
         });
 
     } catch (error) {
