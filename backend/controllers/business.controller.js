@@ -424,57 +424,7 @@ export const getBusinessUsers = async (req, res) => {
             }
         });
 
-        // Get ALL owned businesses for BUSINESS_ADMIN
-        const businessAdminIds = users
-            .filter(u => u.role === 'BUSINESS_ADMIN')
-            .map(u => u.id);
-
-        let ownedBusinessesMap = new Map();
-        
-        if (businessAdminIds.length > 0) {
-            const ownedBusinesses = await prisma.business.findMany({
-                where: {
-                    owner: { in: businessAdminIds }
-                },
-                select: {
-                    id: true,
-                    name: true,
-                    email: true,
-                    owner: true
-                }
-            });
-
-            // Group businesses by owner
-            ownedBusinesses.forEach(business => {
-                if (!ownedBusinessesMap.has(business.owner)) {
-                    ownedBusinessesMap.set(business.owner, []);
-                }
-                ownedBusinessesMap.get(business.owner).push({
-                    id: business.id,
-                    name: business.name,
-                    email: business.email
-                });
-            });
-        }
-        const formattedUsers = users.map(user => ({
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            surname: user.surname,
-            role: user.role,
-            salary: user.salary,
-            employmentStatus: user.employmentStatus,
-            firstLogin: user.firstLogin,
-            businessId: user.businessId,
-            employerBusiness: user.business,
-            ...(user.role === 'BUSINESS_ADMIN' && {
-                ownedBusinesses: ownedBusinessesMap.get(user.id) || []
-            })
-        }));
-
-        // Sort by role
-        
-        const sortedUsers = formattedUsers.sort((a, b) => 
+        const sortedUsers = users.sort((a, b) => 
             roleHierarchy[b.role] - roleHierarchy[a.role]
         );
 
