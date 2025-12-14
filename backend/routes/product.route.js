@@ -10,7 +10,7 @@ router.use(protectRoute);
 
 /**
  * 🔹 PRODUCTS FOR RESERVATIONS
- * (be variations, be quantity)
+ * (without variations, without quantity)
  */
 router.get(
     "/reservations",

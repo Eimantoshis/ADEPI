@@ -19,24 +19,21 @@ const PORT = process.env.PORT || 8000;
 app.use(
     cors({
         origin: "http://localhost:3000",
-        credentials: true,               
+        credentials: true,
     })
 );
 
 app.use(express.json({ limit: "5mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/taxes", taxesRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/places", placesRoutes);
-
-// ROUTES -------------------------
-app.use("/api/auth", authRoutes);
 app.use("/api/reservations", reservationsRoute);
-app.use("/api/places", placesRoutes);
 
 // START SERVER -------------------
 app.listen(PORT, () => {

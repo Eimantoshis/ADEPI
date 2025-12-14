@@ -7,5 +7,5 @@ const api = axios.create({
 
 export async function fetchProductsForReservations() {
     const res = await api.get("/products/reservations");
-    return res.data;
+    return res.data.products;
 }

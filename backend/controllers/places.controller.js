@@ -15,10 +15,10 @@ export async function getPlacesByBusiness(req, res) {
             orderBy: { placeName: "asc" },
         });
 
-        res.json(places);
+        res.json({ places });
     } catch (err) {
-        console.error("getPlacesByBusiness error:", err);
-        res.status(500).json({ error: "Failed to fetch places" });
+        console.error("Error in getPlacesByBusiness controller:", err);
+        res.status(500).json({ error: "Internal server error" });
     }
 }
 
@@ -60,10 +60,10 @@ export async function getOccupiedPlaces(req, res) {
             select: { id: true },
         });
 
-        res.json(occupiedPlaces.map(p => p.id));
+        res.json({ occupiedPlaces: occupiedPlaces.map(p => p.id) });
     } catch (err) {
-        console.error("getOccupiedPlaces error:", err);
-        res.status(500).json({ error: "Failed to fetch occupied places" });
+        console.error("Error in getOccupiedPlaces controller:", err);
+        res.status(500).json({ error: "Internal server error" });
     }
 }
 
@@ -96,7 +96,7 @@ export async function getPlaces(req, res) {
 
         res.status(200).json({ places });
     } catch (error) {
-        console.error("getPlaces error:", error.message);
+        console.error("Error in getPlaces controller:", error.message);
         res.status(500).json({ error: "Internal server error" });
     }
 }
@@ -127,7 +127,7 @@ export async function getNextFreePlace(req, res) {
 
         res.status(200).json({ place });
     } catch (error) {
-        console.error("getNextFreePlace error:", error.message);
+        console.error("Error in getNextFreePlace controller:", error.message);
         res.status(500).json({ error: "Internal server error" });
     }
 }

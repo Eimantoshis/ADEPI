@@ -7,7 +7,7 @@ const api = axios.create({
 
 export async function fetchPlaces() {
     const res = await api.get("/places");
-    return res.data.places ?? res.data;
+    return res.data.places;
 }
 
 export async function fetchOccupiedPlaces(
@@ -28,5 +28,5 @@ export async function fetchOccupiedPlaces(
         `/places/occupied?${params.toString()}`
     );
 
-    return res.data;
+    return res.data.occupiedPlaces;
 }

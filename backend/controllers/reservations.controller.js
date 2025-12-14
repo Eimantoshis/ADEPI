@@ -43,10 +43,10 @@ export async function createReservation(req, res) {
             }
         });
 
-        res.status(201).json(reservation);
+        res.status(201).json({ reservation });
     } catch (error) {
-        console.error("CREATE RESERVATION ERROR:", error);
-        res.status(500).json({ error: error.message });
+        console.error("Error in createReservation controller:", error);
+        res.status(500).json({ error: "Internal server error" });
     }
 }
 
@@ -80,11 +80,11 @@ export async function getReservationsByPeriod(req, res) {
             orderBy: { startTime: 'asc' }
         });
 
-        res.json(reservations);
+        res.status(200).json({ reservations });
 
     } catch (error) {
-        console.error("GET RESERVATIONS PERIOD ERROR:", error);
-        res.status(500).json({ error: error.message });
+        console.error("Error in getReservationsByPeriod controller:", error);
+        res.status(500).json({ error: "Internal server error" });
     }
 }
 
@@ -103,10 +103,10 @@ export async function getAllReservations(req, res) {
             orderBy: { startTime: "asc" }
         });
 
-        res.json(reservations);
+        res.status(200).json({ reservations });
     } catch (error) {
-        console.error("GET ALL RESERVATIONS ERROR:", error);
-        res.status(500).json({ error: error.message });
+        console.error("Error in getAllReservations controller:", error);
+        res.status(500).json({ error: "Internal server error" });
     }
 }
 
@@ -154,9 +154,9 @@ export async function updateReservation(req, res) {
             }
         });
 
-        res.json(updated);
+        res.status(200).json({ reservation: updated });
     } catch (error) {
-        console.error("UPDATE RESERVATION ERROR:", error);
-        res.status(500).json({ error: error.message });
+        console.error("Error in updateReservation controller:", error);
+        res.status(500).json({ error: "Internal server error" });
     }
 }

@@ -155,7 +155,7 @@ export const updateProduct = async (req, res) => {
 
         if (!product) return res.status(404).json({ error: "Product not found" });
 
-        if(status === "UNAVAILABLE" || status === "REMOVED") {
+        if (status === "UNAVAILABLE" || status === "REMOVED") {
             const productWithChangedStatus = await prisma.product.update({
                 where: { id: productId },
                 data: { status }
@@ -362,9 +362,9 @@ export const getProductsForReservations = async (req, res) => {
             orderBy: { name: "asc" }
         });
 
-        res.status(200).json(products);
+        res.status(200).json({ products });
     } catch (error) {
-        console.error("Error in getProductsForReservations", error);
+        console.error("Error in getProductsForReservations controller:", error);
         res.status(500).json({ error: "Internal server error" });
     }
 };
