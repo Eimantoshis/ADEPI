@@ -131,3 +131,142 @@ export async function getNextFreePlace(req, res) {
         res.status(500).json({ error: "Internal server error" });
     }
 }
+
+export const createPlace = async (req, res) => {
+    try {
+        const { businessId } = req.params;
+        const { placeName, type } = req.body;
+
+        if (!req.user) {
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        if (!placeName || !type) {
+            return res.status(400).json({ error: "Place name and type are required" });
+        }
+
+        const validTypes = ['TABLE', 'SEAT', 'ROOM'];
+        if (!validTypes.includes(type)) {
+            return res.status(400).json({ error: "Invalid place type. Must be TABLE, SEAT, or ROOM" });
+        }
+        const business = await prisma.business.findUnique({
+            where: { id: businessId }
+        });
+
+        if (!business) {
+            return res.status(404).json({ error: "Business not found" });
+        }
+
+        const hasAccess = 
+            req.user.role === 'SUPER_ADMIN' || 
+            (req.user.role === 'BUSINESS_ADMIN' && business.owner === req.user.id);
+
+        if (!hasAccess) {
+            return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+        }
+
+        const existingPlace = await prisma.place.findFirst({
+            where: {
+                businessId,
+                placeName
+            }
+        });
+
+        if (existingPlace) {
+            return res.status(400).json({ error: "A place with this name already exists in this business" });
+        }
+
+        const place = await prisma.place.create({
+            data: {
+                businessId,
+                placeName,
+                type
+            }
+        });
+
+        res.status(201).json({
+            message: "Place created successfully",
+            place
+        });
+
+    } catch (error) {
+        console.log("Error in createPlace controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+
+export const deletePlace = async (req, res) => {
+    try {
+        const { placeId } = req.params;
+
+        if (!req.user) {
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        const place = await prisma.place.findUnique({
+            where: { id: placeId },
+            include: {
+                business: true,
+                _count: {
+                    select: {
+                        orders: true,
+                        reservations: true
+                    }
+                }
+            }
+        });
+
+        if (!place) {
+            return res.status(404).json({ error: "Place not found" });
+        }
+
+        const hasAccess = 
+            req.user.role === 'SUPER_ADMIN' || 
+            (req.user.role === 'BUSINESS_ADMIN' && place.business.owner === req.user.id);
+
+        if (!hasAccess) {
+            return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+        }
+
+        if (place._count.orders > 0) {
+            return res.status(400).json({ 
+                error: `Cannot delete place with order history (${place._count.orders} orders). This place has been used and must be kept for accounting records.` 
+            });
+        }
+
+
+        // Check if place has future reservations
+        const futureReservations = await prisma.reservation.count({
+            where: {
+                places: {
+                    some: {
+                        id: placeId
+                    }
+                },
+                endTime: {
+                    gte: new Date()
+                }
+            }
+        });
+
+        if (futureReservations > 0) {
+            return res.status(400).json({ 
+                error: "Cannot delete place with future reservations. Please cancel all future reservations first." 
+            });
+        }
+
+        
+        await prisma.place.delete({
+            where: { id: placeId }
+        });
+
+        res.status(200).json({
+            message: "Place deleted successfully"
+        });
+
+    } catch (error) {
+        console.log("Error in deletePlace controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
