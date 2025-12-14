@@ -7,7 +7,7 @@ import { fetchProductsForReservations } from "../../api/productsApi";
 
 function extractLocalTimeISO(dateString) {
     if (!dateString) return "";
-    return new Date(dateString).toLocaleTimeString("lt-LT", {
+    return new Date(dateString).toLocaleTimeString("en-US", {
         hour: "2-digit",
         minute: "2-digit",
         hour12: false
@@ -21,6 +21,9 @@ function formatDate(d) {
     return date.toISOString().substring(0, 10);
 }
 
+function getTodayString() {
+    return new Date().toISOString().substring(0, 10);
+}
 
 export default function ReservationModal({ reservation, close, refreshKey }) {
     const isEditing = Boolean(reservation?.id);
@@ -103,6 +106,16 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
     }, [reservation]);
 
     function updateField(field, value) {
+        // Round time inputs to nearest 10 minutes
+        if (field === "startTime" || field === "finishTime") {
+            if (value) {
+                const [hours, minutes] = value.split(':');
+                const roundedMinutes = Math.round(parseInt(minutes) / 10) * 10;
+                const finalMinutes = roundedMinutes === 60 ? '00' : String(roundedMinutes).padStart(2, '0');
+                const finalHours = roundedMinutes === 60 ? String((parseInt(hours) + 1) % 24).padStart(2, '0') : hours;
+                value = `${finalHours}:${finalMinutes}`;
+            }
+        }
         setForm((f) => ({ ...f, [field]: value }));
     }
 
@@ -116,6 +129,13 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
         
         const startTimeISO = new Date(`${form.date}T${form.startTime}:00`);
         const endTimeISO = new Date(`${form.date}T${form.finishTime}:00`);
+        const now = new Date();
+        
+        // Prevent reservations in the past
+        if (startTimeISO < now) {
+            alert("Cannot create a reservation in the past");
+            return;
+        }
         
         if (endTimeISO <= startTimeISO) {
             alert("Finish time must be after start time");
@@ -147,8 +167,8 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
     }
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center">
-            <div className="bg-white p-6 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-white bg-opacity-80 flex justify-center items-center">
+            <div className="bg-white p-6 rounded-lg border-2 border-black max-w-2xl w-full max-h-[90vh] overflow-y-auto">
 
                 <WeeklyCalendar
                     selectedDate={form.date}
@@ -166,6 +186,7 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
                         <input
                             type="date"
                             value={form.date}
+                            min={getTodayString()}
                             onChange={(e) => updateField("date", e.target.value)}
                             className="border rounded p-1"
                         />
@@ -177,6 +198,7 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
                             type="time"
                             value={form.startTime}
                             onChange={(e) => updateField("startTime", e.target.value)}
+                            step="600"
                             className="border rounded p-1"
                         />
                     </label>
@@ -187,6 +209,7 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
                             type="time"
                             value={form.finishTime}
                             onChange={(e) => updateField("finishTime", e.target.value)}
+                            step="600"
                             className="border rounded p-1"
                         />
                     </label>

@@ -67,11 +67,15 @@ export async function getReservationsByPeriod(req, res) {
             return res.status(400).json({ error: "Missing query params" });
         }
 
+        const from = new Date(fromDate);
+        const to = new Date(toDate);
+
+        // Find reservations that overlap with the period
         const reservations = await prisma.reservation.findMany({
             where: {
                 businessId,
-                startTime: { gte: new Date(fromDate) },
-                endTime: { lte: new Date(toDate) }
+                startTime: { lt: to },   
+                endTime: { gt: from }    
             },
             include: {
                 places: true,

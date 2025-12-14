@@ -8,20 +8,22 @@ function formatReservationTime(startISO, endISO) {
     const start = new Date(startISO);
     const end = new Date(endISO);
 
-    const date = start.toLocaleDateString("lt-LT", {
+    const date = start.toLocaleDateString("en-US", {
         year: "numeric",
         month: "long",
         day: "numeric",
     });
 
-    const startTime = start.toLocaleTimeString("lt-LT", {
+    const startTime = start.toLocaleTimeString("en-US", {
         hour: "2-digit",
         minute: "2-digit",
+        hour12: false
     });
 
-    const endTime = end.toLocaleTimeString("lt-LT", {
+    const endTime = end.toLocaleTimeString("en-US", {
         hour: "2-digit",
         minute: "2-digit",
+        hour12: false
     });
 
     return `${date}, ${startTime}–${endTime}`;
@@ -76,14 +78,20 @@ export default function ReservationsPage() {
                 {reservations.map((r) => (
                     <div
                         key={r.id}
-                        className="flex justify-between p-3 border-b cursor-pointer hover:bg-gray-100"
+                        className="p-4 border-b cursor-pointer hover:bg-gray-100"
                         onClick={() => openEditModal(r)}
                     >
-                        <span className="font-semibold">
+                        <div className="font-semibold text-lg mb-1">
                             {formatReservationTime(r.startTime, r.endTime)}
-                        </span>
-                        <span>{r.request || "—"}</span>
-                        <span>{r.name}</span>
+                        </div>
+                        <div className="text-gray-600 mb-1">
+                            <span className="font-medium">Name:</span> {r.name}
+                        </div>
+                        {r.request && (
+                            <div className="text-gray-600 italic">
+                                <span className="font-medium not-italic">Request:</span> {r.request}
+                            </div>
+                        )}
                     </div>
                 ))}
             </div>
