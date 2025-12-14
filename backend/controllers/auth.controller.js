@@ -1,8 +1,6 @@
-import { PrismaClient } from '../prisma/generated/index.js';
+import prisma from "../db.js";
 import bcrypt from 'bcryptjs';
 import { generateTokenAndSetCookie } from "../lib/utils/generateToken.js";
-
-const prisma = new PrismaClient();
 
 const roleHierarchy = {
     'SUPER_ADMIN': 4,

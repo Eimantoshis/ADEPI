@@ -20,6 +20,8 @@ import Staff from './pages/Staff.jsx';
 import Business from './pages/Business.jsx';
 import Taxes from './pages/Taxes.jsx';
 
+import ReservationsPage from "./pages/reservations/ReservationsPage";
+
 function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -76,46 +78,56 @@ function App() {
         {user?.role === "MANAGER" && (
           <>
             <Route path="/" element={<ManagerHomePage user={user} setUser={setUser} />} />
-            <Route path="/products" element={<ProductsMainPage />} />
-            <Route path="/products/add" element={<ProductCreationPage />} />
+
+            <Route path="/products" element={<ProductsMainPage user={user} />} />
+            <Route path="/products/add" element={<ProductCreationPage user={user} />} />
             <Route path="/products/:id" element={<ProductEditPage />} />
+
             <Route path="/orders" element={<OrderMainPage />} />
             <Route path="/orders/create" element={<OrderCreationPage />} />
             <Route path="/orders/:id" element={<OrderCreationPage />} />
+
+            <Route path="/reservations" element={<ReservationsPage />} />
           </>
         )}
+
 
         {/* OWNER ROUTES */}
         {user?.role === "BUSINESS_ADMIN" && (
           <>
-            <Route path="/orders" element={<OrderMainPage />} />
             <Route path="/" element={<OwnerHomePage user={user} setUser={setUser} />} />
-            <Route 
-              path="/business" 
-              element={
-                <Business 
-                  user={user} 
-                  setUser={setUser} 
-                  setSelectedBusiness={setSelectedBusiness}
-                />
-              } 
-            />
-            <Route 
-              path="/staff" 
-              element={
-                <Staff 
-                  user={user} 
-                  setUser={setUser} 
-                  selectedBusiness={selectedBusiness}
-                  setSelectedBusiness={setSelectedBusiness}
-                />
-              } 
-            />
+
+            <Route path="/business" element={
+              <Business
+                user={user}
+                setUser={setUser}
+                setSelectedBusiness={setSelectedBusiness}
+              />
+            } />
+
+            <Route path="/products" element={<ProductsMainPage user={user} />} />
+            <Route path="/products/add" element={<ProductCreationPage user={user} />} />
+
+            <Route path="/orders" element={<OrderMainPage />} />
             <Route path="/orders/create" element={<OrderCreationPage />} />
             <Route path="/orders/:id" element={<OrderCreationPage />} />
+
+            <Route path="/reservations" element={<ReservationsPage />} />
+
+            <Route path="/staff" element={
+              <Staff
+                user={user}
+                setUser={setUser}
+                selectedBusiness={selectedBusiness}
+                setSelectedBusiness={setSelectedBusiness}
+              />
+            } />
+
             <Route path="/taxes" element={<Taxes user={user} />} />
           </>
         )}
+
+
 
         {/* SUPER ADMIN ROUTES */}
         {user?.role === "SUPER_ADMIN" && (
@@ -152,7 +164,6 @@ function App() {
                 />
               } 
             />
-            <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
           </>
         )}
 

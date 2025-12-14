@@ -155,7 +155,7 @@ export const updateProduct = async (req, res) => {
 
         if (!product) return res.status(404).json({ error: "Product not found" });
 
-        if(status === "UNAVAILABLE" || status === "REMOVED") {
+        if (status === "UNAVAILABLE" || status === "REMOVED") {
             const productWithChangedStatus = await prisma.product.update({
                 where: { id: productId },
                 data: { status }
@@ -341,6 +341,30 @@ export const deleteProduct = async (req, res) => {
         res.status(200).json({ message: "Product and its variations deleted successfully" });
     } catch (error) {
         console.log("Error in deleteProduct controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
+export const getProductsForReservations = async (req, res) => {
+    try {
+        const businessId = req.user.businessId;
+
+        const products = await prisma.product.findMany({
+            where: {
+                businessId,
+                status: "AVAILABLE"
+            },
+            select: {
+                id: true,
+                name: true,
+                description: true
+            },
+            orderBy: { name: "asc" }
+        });
+
+        res.status(200).json({ products });
+    } catch (error) {
+        console.error("Error in getProductsForReservations controller:", error);
         res.status(500).json({ error: "Internal server error" });
     }
 };
