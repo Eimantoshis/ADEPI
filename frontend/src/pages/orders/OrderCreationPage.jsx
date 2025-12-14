@@ -213,7 +213,7 @@ function OrderCreationPage() {
     if (product.variationGroups && product.variationGroups.length > 0) {
       setVariationProduct(product);
     } else {
-      const unitPrice = Number(product.price);
+      const unitPrice = Number(product.priceWithTax);
       const newItem = {
         orderItemId: `oi-${Date.now()}-${Math.random().toString(16).slice(2)}`,
         orderId: editingOrderId || null,
@@ -238,7 +238,8 @@ function OrderCreationPage() {
   ) => {
     const basePrice = Number(product.price ?? product.basePrice ?? 0);
     const extra = Number(addedPrice || 0);
-    const unitPrice = basePrice + extra;
+    const taxPct = Number(product.tax.value);
+    const unitPrice = (basePrice + extra) * (1 + taxPct / 100);
     const displayName = `${product.name} (${selectedLabels.join(", ")})`;
 
     const newItem = {
