@@ -19,6 +19,9 @@ import OrderCreationPage from './pages/orders/OrderCreationPage.jsx';
 import Staff from './pages/Staff.jsx';
 import Taxes from './pages/Taxes.jsx';
 
+import DiscountMainPage from './pages/discounts/DiscountMainPage.jsx';
+import DiscountCreationPage from './pages/discounts/DiscountCreationPage.jsx';
+
 function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -80,6 +83,9 @@ function App() {
             <Route path="/orders" element={<OrderMainPage />} />
             <Route path="/orders/create" element={<OrderCreationPage />} />
             <Route path="/orders/:id" element={<OrderCreationPage />} />
+            <Route path="/discounts" element={<DiscountMainPage />}/>
+            <Route path="/discounts/create" element={<DiscountCreationPage />}/>
+            <Route path="/discounts/edit/:id" element={<DiscountCreationPage />} />
           </>
         )}
 

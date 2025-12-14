@@ -108,7 +108,7 @@ function ManagerHomePage({ user, setUser }) {
           </div>
 
           <div className="flex space-x-4 justify-center w-full">
-              <MainMenuButton text="Discounts" iconImage={discountsImage}/>
+              <MainMenuButton text="Discounts" iconImage={discountsImage} onClick={() => navigate("/discounts")}/>
               <MainMenuButton text="Products" iconImage={productsImage} onClick={() => navigate("/products")}/>
           </div>
       </div>
