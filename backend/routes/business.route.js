@@ -7,7 +7,8 @@ import {
     updateBusiness, 
     deleteBusiness,
     getBusinessUsers,
-    transferBusinessOwnership
+    transferBusinessOwnership,
+    getStaffMonthlyTips
 } from "../controllers/business.controller.js";
 
 
@@ -15,6 +16,11 @@ const router = express.Router();
 
 // All routes require authentication
 router.use(protectRoute);
+
+router.get(
+    "/:id/staff-monthly-tips",
+    getStaffMonthlyTips
+);
 
 router.post("/", createBusiness);
 router.get("/", getAllBusinesses);

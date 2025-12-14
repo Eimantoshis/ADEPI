@@ -269,3 +269,40 @@ export const updateOrder = async (req, res) => {
   }
 };
 
+export const getMyMonthlyTips = async (req, res) => {
+  try {
+    if (req.user.role !== "WORKER") {
+      return res.status(403).json({ error: "Forbidden" });
+    }
+
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+
+    const result = await prisma.orderPayment.aggregate({
+      where: {
+        tip: { not: null },
+        dateTime: {
+          gte: startOfMonth,
+          lt: startOfNextMonth,
+        },
+        order: {
+          userId: req.user.id,
+          businessId: req.user.businessId,
+        },
+      },
+      _sum: {
+        tip: true,
+      },
+    });
+
+    res.status(200).json({
+      month: now.getMonth() + 1,
+      year: now.getFullYear(),
+      totalTips: result._sum.tip ? Number(result._sum.tip) : 0,
+    });
+  } catch (error) {
+    console.log("Error in getMyMonthlyTips:", error.message);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
