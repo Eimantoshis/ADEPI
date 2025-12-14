@@ -10,6 +10,9 @@ import taxImage from '../../images/tax.png';
 import staffImage from '../../images/staff.png';
 import discountsImage from '../../images/discounts.png';
 
+import { Building2 } from 'lucide-react';
+
+
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from "react-router-dom";
 
@@ -114,9 +117,9 @@ function OwnerHomePage({ user, setUser }) {
 
                 <div className="flex space-x-4 justify-center w-full">
                     <MainMenuButton 
-                        text="Staff" 
-                        iconImage={staffImage}
-                        onClick={() => navigate('/staff')}
+                        text="Business" 
+                        icon={Building2}
+                        onClick={() => navigate('/business')}
                     />
                     <MainMenuButton text="Discounts" iconImage={discountsImage}/>
                 </div>
