@@ -13,12 +13,23 @@ export const getProducts = async (req, res) => {
                 status: { not: "REMOVED" }
             },
             include: {
+                tax: true,
                 variationGroups: {
                     include: { variations: true }
                 }
             }
         });
-        res.status(200).json({ products });
+
+        const productsWithTax = products.map((p) => {
+         const base = Number(p.price);
+        const taxPct = Number(p.tax.value);
+         return {
+            ...p,
+            priceWithTax: base * (1 + taxPct / 100),
+        };
+    });
+
+        res.status(200).json({ products: productsWithTax  });
     } catch (error) {
         console.log("Error in getProducts controller", error.message);
         res.status(500).json({ error: "Internal server error" });
