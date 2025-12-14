@@ -381,22 +381,20 @@ export const getBusinessUsers = async (req, res) => {
         if (!req.user) {
             return res.status(401).json({ error: "Unauthorized" });
         }
-
-        // Get the business first to check ownership
         const business = await prisma.business.findUnique({
-            where: { id }
+            where: { id },
+            select: { id: true, owner: true }
         });
 
         if (!business) {
             return res.status(404).json({ error: "Business not found" });
         }
 
-        // Verify access rights
-        if (req.user.role === 'BUSINESS_ADMIN') {
-            if (business.owner !== req.user.id) {
-                return res.status(403).json({ error: "Forbidden: You don't own this business" });
-            }
-        } else if (req.user.role !== 'SUPER_ADMIN') {
+        const hasAccess = 
+            req.user.role === 'SUPER_ADMIN' || 
+            (req.user.role === 'BUSINESS_ADMIN' && business.owner === req.user.id);
+
+        if (!hasAccess) {
             return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
         }
 
@@ -404,9 +402,7 @@ export const getBusinessUsers = async (req, res) => {
         const users = await prisma.user.findMany({
             where: {
                 businessId: id,
-                NOT: {
-                    id: business.owner // Exclude the business owner
-                }
+                NOT: { id: business.owner }
             },
             select: {
                 id: true,
@@ -428,31 +424,57 @@ export const getBusinessUsers = async (req, res) => {
             }
         });
 
-        const usersWithOwnedBusinesses = await Promise.all(
-            users.map(async (user) => {
-                if (user.role === 'BUSINESS_ADMIN') {
-                    const ownedBusinesses = await prisma.business.findMany({
-                        where: { owner: user.id },
-                        select: {
-                            id: true,
-                            name: true,
-                            email: true
-                        }
-                    });
-                    return {
-                        ...user,
-                        ownedBusinesses,
-                        employerBusiness: user.business
-                    };
-                }
-                return {
-                    ...user,
-                    employerBusiness: user.business
-                };
-            })
-        );
+        // Get ALL owned businesses for BUSINESS_ADMIN
+        const businessAdminIds = users
+            .filter(u => u.role === 'BUSINESS_ADMIN')
+            .map(u => u.id);
 
-        const sortedUsers = usersWithOwnedBusinesses.sort((a, b) => 
+        let ownedBusinessesMap = new Map();
+        
+        if (businessAdminIds.length > 0) {
+            const ownedBusinesses = await prisma.business.findMany({
+                where: {
+                    owner: { in: businessAdminIds }
+                },
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    owner: true
+                }
+            });
+
+            // Group businesses by owner
+            ownedBusinesses.forEach(business => {
+                if (!ownedBusinessesMap.has(business.owner)) {
+                    ownedBusinessesMap.set(business.owner, []);
+                }
+                ownedBusinessesMap.get(business.owner).push({
+                    id: business.id,
+                    name: business.name,
+                    email: business.email
+                });
+            });
+        }
+        const formattedUsers = users.map(user => ({
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            surname: user.surname,
+            role: user.role,
+            salary: user.salary,
+            employmentStatus: user.employmentStatus,
+            firstLogin: user.firstLogin,
+            businessId: user.businessId,
+            employerBusiness: user.business,
+            ...(user.role === 'BUSINESS_ADMIN' && {
+                ownedBusinesses: ownedBusinessesMap.get(user.id) || []
+            })
+        }));
+
+        // Sort by role
+        
+        const sortedUsers = formattedUsers.sort((a, b) => 
             roleHierarchy[b.role] - roleHierarchy[a.role]
         );
 
