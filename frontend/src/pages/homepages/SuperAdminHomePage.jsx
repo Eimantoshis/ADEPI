@@ -4,7 +4,9 @@ import staffImage from '../../images/staff.png';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-function SuperAdminHomePage({ user, setUser }) {
+import { Building2 } from 'lucide-react';
+
+function SuperAdminHomePage({ user, setUser, setSelectedBusiness }) {
     const navigate = useNavigate();
     const [showLogout, setShowLogout] = useState(false);
     const logoutDropdownRef = useRef(null);
@@ -76,14 +78,25 @@ function SuperAdminHomePage({ user, setUser }) {
                 </div>
             )}
 
-        
+            <div className="mt-15 flex flex-wrap justify-center space-y-12">
+                <div className="flex space-x-4 justify-center w-full">
+                    <MainMenuButton 
+                        text="Business" 
+                        icon={Building2} 
+                        onClick={() => navigate('/business')}
+                    />
+                    <MainMenuButton 
+                        text="Staff" 
+                        iconImage={staffImage} 
+                        onClick={() => {
+                            setSelectedBusiness(null);  
+                            navigate('/staff');
+                        }}
+                    />
 
-            <div className="mt-15 flex justify-center">
-                <MainMenuButton 
-                    text="Staff" 
-                    iconImage={staffImage} 
-                    onClick={() => navigate('/staff')}
-                />
+                </div>
+
+
             </div>
         </div>
     );
