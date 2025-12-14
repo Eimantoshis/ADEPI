@@ -20,9 +20,9 @@ export async function updateReservation(id, data) {
     return res.data.reservation;
 }
 
-export async function fetchReservationsByPeriod(businessId, fromDate, toDate) {
+export async function fetchReservationsByPeriod( fromDate, toDate) {
     const res = await api.get(
-        `/reservations/by-period?businessId=${businessId}&fromDate=${fromDate}&toDate=${toDate}`
+        `/reservations/by-period?fromDate=${fromDate}&toDate=${toDate}`
     );
     return res.data.reservations;
 }

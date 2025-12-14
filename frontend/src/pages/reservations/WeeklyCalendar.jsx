@@ -15,11 +15,14 @@ export default function WeeklyCalendar({ businessId, onSelectReservation, onSele
     }, [currentWeekStart, refreshKey]);
 
     async function loadWeekReservations() {
+        if (!businessId) return;
+        
         const start = currentWeekStart.toISOString();
-        const end = addDays(currentWeekStart, 6).toISOString();
+        const weekEnd = new Date(addDays(currentWeekStart, 6));
+        weekEnd.setHours(23, 59, 59, 999);
+        const end = weekEnd.toISOString();
 
         const data = await fetchReservationsByPeriod(
-            businessId,
             start,
             end
         );
@@ -31,7 +34,16 @@ export default function WeeklyCalendar({ businessId, onSelectReservation, onSele
     }
 
     function prevWeek() {
-        setCurrentWeekStart(addDays(currentWeekStart, -7));
+        const newWeekStart = addDays(currentWeekStart, -7);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const mondayOfCurrentWeek = getMonday(today);
+        
+        // Allow going back if the new week overlaps with or comes after today
+        const newWeekEnd = addDays(newWeekStart, 6);
+        if (newWeekEnd >= today || newWeekStart >= mondayOfCurrentWeek) {
+            setCurrentWeekStart(newWeekStart);
+        }
     }
 
     function getReservationsForDay(dayDate) {
@@ -45,13 +57,37 @@ export default function WeeklyCalendar({ businessId, onSelectReservation, onSele
         });
     }
 
+    function isPastDate(date) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const checkDate = new Date(date);
+        checkDate.setHours(0, 0, 0, 0);
+        return checkDate < today;
+    }
+
     const days = [...Array(7)].map((_, i) => addDays(currentWeekStart, i));
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const mondayOfCurrentWeek = getMonday(today);
+    
+    // Allow previous if the previous week would have at least one future/current day
+    const previousWeekStart = addDays(currentWeekStart, -7);
+    const previousWeekEnd = addDays(previousWeekStart, 6);
+    const canGoPrevious = previousWeekEnd >= today || previousWeekStart >= mondayOfCurrentWeek;
 
     return (
         <div className="mb-6">
             {/* Header with week navigation */}
             <div className="flex justify-between items-center mb-4">
-                <button className="px-3 py-1 bg-gray-300 rounded" onClick={prevWeek}>
+                <button 
+                    className={`px-3 py-1 rounded ${
+                        canGoPrevious 
+                            ? 'bg-gray-300 hover:bg-gray-400' 
+                            : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                    }`}
+                    onClick={prevWeek}
+                    disabled={!canGoPrevious}
+                >
                     ◀ Previous
                 </button>
 
@@ -59,7 +95,7 @@ export default function WeeklyCalendar({ businessId, onSelectReservation, onSele
                     Week of {currentWeekStart.toISOString().substring(0, 10)}
                 </h2>
 
-                <button className="px-3 py-1 bg-gray-300 rounded" onClick={nextWeek}>
+                <button className="px-3 py-1 bg-gray-300 hover:bg-gray-400 rounded" onClick={nextWeek}>
                     Next ▶
                 </button>
             </div>
@@ -68,15 +104,20 @@ export default function WeeklyCalendar({ businessId, onSelectReservation, onSele
             <div className="grid grid-cols-7 gap-2">
                 {days.map((day, index) => {
                     const dayReservations = getReservationsForDay(day);
+                    const isPast = isPastDate(day);
 
                     return (
                         <div
                             key={index}
-                            className="border rounded p-2 cursor-pointer hover:bg-gray-50"
-                            onClick={() => onSelectEmptySlot(day)}
+                            className={`border rounded p-2 ${
+                                isPast 
+                                    ? 'bg-gray-100 cursor-not-allowed opacity-60' 
+                                    : 'cursor-pointer hover:bg-gray-50'
+                            }`}
+                            onClick={() => !isPast && onSelectEmptySlot(day)}
                         >
                             <h3 className="font-semibold mb-2">
-                                {day.toLocaleDateString("lt-LT", { weekday: "short" })}<br />
+                                {day.toLocaleDateString("en-US", { weekday: "short" })}<br />
                                 {day.toISOString().substring(0, 10)}
                             </h3>
 
@@ -119,8 +160,9 @@ function getMonday(d) {
 }
 
 function formatTime(dateString) {
-    return new Date(dateString).toLocaleTimeString("lt-LT", {
+    return new Date(dateString).toLocaleTimeString("en-US", {
         hour: "2-digit",
-        minute: "2-digit"
+        minute: "2-digit",
+        hour12: false
     });
 }
