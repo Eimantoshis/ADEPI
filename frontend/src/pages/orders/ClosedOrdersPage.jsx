@@ -132,7 +132,7 @@ function ClosedOrdersPage() {
 
     return (
         <div>
-            <BackButton to="/" /> {/* To make it go to main page */}
+            <BackButton to="/orders" /> {/* To make it go to main page */}
 
             <div className="flex justify-between items-center p-4 px-10">
                 <div>Closed Orders</div>
