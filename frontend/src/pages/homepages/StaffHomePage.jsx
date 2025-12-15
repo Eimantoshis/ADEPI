@@ -7,11 +7,16 @@ import reservationsImage from '../../images/calendar.png';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from "react-router-dom";
 
+import {fetchMyMonthlyTips} from "../../api/ordersApi.js";
+
 function StaffHomePage({ user, setUser }) {
     const navigate = useNavigate(); 
     const [showLogout, setShowLogout] = useState(false);
     const logoutDropdownRef = useRef(null);
     const userProfileButtonRef = useRef(null);
+
+    const [monthlyTips, setMonthlyTips] = useState(null);
+    const [tipsError, setTipsError] = useState(null);
 
     // Open logout dropdown when clicked on user name and surname
     const handleUsernameClick = () => {
@@ -39,6 +44,18 @@ function StaffHomePage({ user, setUser }) {
         };
     }, []);
 
+    useEffect(() => {
+        fetchMyMonthlyTips()
+            .then((data) => {
+                setMonthlyTips(data);
+            })
+            .catch((err) => {
+                console.error("Failed to fetch monthly tips:", err);
+                setTipsError("Failed to load tips");
+            });
+    }, []);
+
+
     const handleLogout = async (e) => {
         e.preventDefault();
         try {
@@ -63,6 +80,25 @@ function StaffHomePage({ user, setUser }) {
     <div>
       {/* <p>Your role is: {user.role}</p> */}
       <div className="flex justify-between items-center p-4">
+          {/* Monthly tips card */}
+          <div className="flex justify-center mt-6">
+              <div className="bg-white shadow-md rounded-xl px-8 py-5 text-center min-w-[220px]">
+                  <div className="text-gray-500 text-sm">
+                      This month's tips
+                  </div>
+
+                  <div className="text-2xl font-bold text-gray-800 mt-2">
+                      €{monthlyTips ? monthlyTips.totalTips.toFixed(2) : "0.00"}
+                  </div>
+
+                  {tipsError && (
+                      <div className="text-red-500 text-xs mt-2">
+                          {tipsError}
+                      </div>
+                  )}
+              </div>
+          </div>
+
           <div className="text-lg font-bold">
               Home
           </div>

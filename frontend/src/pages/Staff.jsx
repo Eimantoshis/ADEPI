@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { User, ArrowLeft, AlertCircle, CheckCircle, X, Building2 } from 'lucide-react';
 import { BackButton } from '../components/BackButton';
-import { useNavigate, useLocation} from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 function Staff({ user, selectedBusiness, setSelectedBusiness }) {
     const [employees, setEmployees] = useState([]);
@@ -14,6 +14,8 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
     const [confirmAction, setConfirmAction] = useState(null);
     const [showSuccessPopup, setShowSuccessPopup] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
+
+    const [monthlyTips, setMonthlyTips] = useState({});
     
     const [editingEmployee, setEditingEmployee] = useState(null);
     const [formData, setFormData] = useState({
@@ -27,7 +29,8 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
     const navigate = useNavigate();
 
     useEffect(() => {
-        fetchEmployees();
+        void fetchEmployees();
+        void fetchMonthlyTips();
     }, [selectedBusiness]);
 
     useEffect(() => {
@@ -61,6 +64,32 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
             setError('Failed to load employees');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const fetchMonthlyTips = async () => {
+        if (!selectedBusiness) return;
+
+        try {
+            const res = await fetch(
+                `/api/business/${selectedBusiness.id}/staff-monthly-tips`,
+                { credentials: 'include' }
+            );
+
+            if (!res.ok) {
+                throw new Error('Failed to fetch monthly tips');
+            }
+
+            const data = await res.json();
+            
+            const tipsMap = {};
+            for (const staff of data.staff) {
+                tipsMap[staff.id] = staff.monthlyTips;
+            }
+
+            setMonthlyTips(tipsMap);
+        } catch (error) {
+            console.error('Error fetching monthly tips:', error);
         }
     };
 
@@ -128,6 +157,7 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
                 }
 
                 await fetchEmployees();
+                await fetchMonthlyTips();
                 setShowModal(false);
                 showSuccess('User updated successfully');
             } else {
@@ -154,6 +184,7 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
                 }
 
                 await fetchEmployees();
+                await fetchMonthlyTips();
                 setShowModal(false);
                 showSuccess('User created successfully');
             }
@@ -194,6 +225,7 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
             }
 
             await fetchEmployees();
+            await fetchMonthlyTips();
             setShowModal(false);
             showSuccess('User deleted successfully');
         } catch (error) {
@@ -233,6 +265,7 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
             }
 
             await fetchEmployees();
+            await fetchMonthlyTips();
             setShowModal(false);
             showSuccess(data.message || 'Password reset successfully');
         } catch (error) {
@@ -373,6 +406,12 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
                                         {employee.salary && (
                                             <p className="text-gray-500 text-sm mt-1">
                                                 ${parseFloat(employee.salary).toLocaleString()}
+                                            </p>
+                                        )}
+                                        {selectedBusiness && employee.role === 'WORKER' && (
+                                            <p className="text-green-600 text-sm mt-1 font-medium">
+                                                Tips this month: €
+                                                {(monthlyTips[employee.id] ?? 0).toFixed(2)}
                                             </p>
                                         )}
                                     </div>
