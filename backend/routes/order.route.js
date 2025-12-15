@@ -14,7 +14,7 @@ router.get(
 
 router.get("/", orderController.getOrders);
 
-router.get("/closed", orderController.getClosedOrders);
+router.get("/closed", orderController.getPaidOrders);
 
 router.get("/:orderId", orderController.getOrderById);
 

@@ -58,7 +58,7 @@ export const getOrders = async (req, res) => {
 };
 
 // GET /api/orders/closed
-export const getClosedOrders = async (req, res) => {
+export const getPaidOrders = async (req, res) => {
   try {
     const where = {
       business: {
@@ -75,7 +75,7 @@ export const getClosedOrders = async (req, res) => {
 
     res.status(200).json({ orders });
   } catch (error) {
-    console.log("Error in getClosedOrders controller", error.message);
+    console.log("Error in getPaidOrders controller", error.message);
     res.status(500).json({ error: "Internal server error" });
   }
 };
