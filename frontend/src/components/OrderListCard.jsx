@@ -34,7 +34,7 @@ export function OrderListCard({ order, onClick }) {
         </div>
       </div>
 
-      <div className="font-semibold">{order.total.toFixed(2)}</div>
+      <div className="font-semibold">{order.total.toFixed(2)}€</div>
     </div>
   );
 }

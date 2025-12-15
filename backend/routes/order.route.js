@@ -14,10 +14,14 @@ router.get(
 
 router.get("/", orderController.getOrders);
 
+router.get("/closed", orderController.getPaidOrders);
+
 router.get("/:orderId", orderController.getOrderById);
 
 router.post("/", orderController.createOrder);
 
 router.put("/:orderId", orderController.updateOrder);
+
+router.put("/closed/:orderId", orderController.refundOrder);
 
 export default router;
