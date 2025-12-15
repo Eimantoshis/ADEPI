@@ -1,12 +1,9 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { AlertCircle, CheckCircle, X } from 'lucide-react';
 import { BackButton } from "../../components/BackButton";
 import { OrderListCard } from "../../components/OrderListCard";
 
 function ClosedOrdersPage() {
-    const navigate = useNavigate();
-
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -21,7 +18,6 @@ function ClosedOrdersPage() {
     const [successMessage, setSuccessMessage] = useState('');
 
     const handleOrderClick = (orderId) => {
-        // navigate(`/orders/${orderId}`);
         setSelectedOrder(orders.find(order => order.id === orderId));
     };
 
