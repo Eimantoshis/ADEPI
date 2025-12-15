@@ -1,6 +1,7 @@
 import prisma from "../db.js";
 import bcrypt from 'bcryptjs';
 import { generateTokenAndSetCookie } from "../lib/utils/generateToken.js";
+import { logInfo, logError, logWarn } from "../lib/logger.js";
 
 const roleHierarchy = {
     'SUPER_ADMIN': 4,
@@ -48,6 +49,7 @@ export const signupSuperAdmin = async (req, res) => {
         }
 
         if (!email || !name || !surname || !password) {
+            logWarn('Failed super admin signup attempt', { email });
             return res.status(400).json({ error: "All fields are required" });
         }
 
@@ -60,6 +62,7 @@ export const signupSuperAdmin = async (req, res) => {
             where: { email } 
         });
         if (existingUser) {
+            logWarn('Super admin signup attempt with existing email', { email });
             return res.status(400).json({ error: "Email already exists" });
         }
 
@@ -85,6 +88,11 @@ export const signupSuperAdmin = async (req, res) => {
 
         generateTokenAndSetCookie(superAdmin.id, res);
 
+        logInfo('Super Admin created successfully', { 
+            userId: superAdmin.id, 
+            email: superAdmin.email 
+        });
+
         res.status(201).json({
             message: "Super Admin created successfully",
             user: {
@@ -98,7 +106,9 @@ export const signupSuperAdmin = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("Error in signupSuperAdmin controller", error.message);
+        logError("Error in signupSuperAdmin controller", error, { 
+            email: req.body?.email 
+        });
         res.status(500).json({ error: "Internal server error" });
     }
 };
@@ -108,10 +118,19 @@ export const createUser = async (req, res) => {
         const { email, name, surname, salary, role, businessId } = req.body;
 
         if (!req.user) {
+            logWarn('Unauthorized createUser attempt', {
+                ip: req.ip
+            });
             return res.status(401).json({ error: "Unauthorized" });
         }
 
         if (!canManageRole(req.user.role, role)) {
+            logWarn('Unauthorized user creation attempt', { 
+                creatorRole: req.user.role, 
+                targetRole: role,
+                creatorId: req.user.id
+            });
+
             return res.status(403).json({ error: `Forbidden: You can only create users with roles lower than ${req.user.role}` });
         }
 
@@ -168,13 +187,24 @@ export const createUser = async (req, res) => {
 
         const formattedUser = await formatUserResponse(newUser);
 
+        logInfo('User created successfully', { 
+            userId: newUser.id, 
+            email: newUser.email,
+            role: newUser.role,
+            createdBy: req.user.id
+        });
+
+
         res.status(201).json({
             message: "User created successfully",
             user: formattedUser
         });
 
     } catch (error) {
-        console.log("Error in createUser controller", error.message);
+        logError("Error in createUser controller", error, { 
+            creatorId: req.user?.id,
+            targetEmail: req.body?.email 
+        });
         res.status(500).json({ error: "Internal server error" });
     }
 };
@@ -182,6 +212,9 @@ export const createUser = async (req, res) => {
 export const getAllUsers = async (req, res) => {
     try {
         if (!req.user) {
+            logWarn('Unauthorized getAllUsers attempt', {
+                ip: req.ip
+            });
             return res.status(401).json({ error: "Unauthorized" });
         }
 
@@ -256,6 +289,10 @@ export const getAllUsers = async (req, res) => {
                 users.map(user => formatUserResponse(user))
             );
         } else {
+            logWarn('Unauthorized getAllUsers attempt', { 
+                userId: req.user.id,
+                role: req.user.role
+            });
             return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
         }
 
@@ -263,9 +300,18 @@ export const getAllUsers = async (req, res) => {
             roleHierarchy[b.role] - roleHierarchy[a.role]
         );
 
+        logInfo('Users retrieved successfully', { 
+            requesterId: req.user.id,
+            userCount: sortedUsers.length
+        });
+
         res.status(200).json({ users: sortedUsers });
     } catch (error) {
-        console.log("Error in getAllUsers controller", error.message);
+        logError("Error in getAllUsers controller", error, { 
+            requesterId: req.user?.id 
+        });
+        
+
         res.status(500).json({ error: "Internal server error" });
     }
 };
@@ -297,7 +343,9 @@ export const checkEmail = async (req, res) => {
         });
 
     } catch (error) {
-        console.log("Error in checkEmail controller", error.message);
+        logError("Error in checkEmail controller", error, { 
+            email: req.body?.email 
+        });
         res.status(500).json({ error: "Internal server error" });
     }
 };
@@ -342,6 +390,10 @@ export const setPassword = async (req, res) => {
         }
 
         if (!user.firstLogin) {
+            logWarn('Attempt to set password for user who already has password', { 
+                userId: user.id,
+                email 
+            });
             return res.status(400).json({ error: "Password already set" });
         }
 
@@ -360,13 +412,20 @@ export const setPassword = async (req, res) => {
 
         const formattedUser = await formatUserResponse(user);
 
+        logInfo('Password set successfully', { 
+            userId: user.id,
+            email: user.email
+        });
+
         res.status(200).json({
             message: "Password set successfully",
             user: formattedUser
         });
 
     } catch (error) {
-        console.log("Error in setPassword controller", error.message);
+        logError("Error in setPassword controller", error, { 
+            email: req.body?.email 
+        });
         res.status(500).json({ error: "Internal server error" });
     }
 };
@@ -400,6 +459,7 @@ export const login = async (req, res) => {
         });
 
         if (!user) {
+            logWarn('Failed login attempt - user not found', { email });
             return res.status(400).json({ error: "Invalid credentials" });
         }
 
@@ -408,6 +468,10 @@ export const login = async (req, res) => {
         }
 
         if (!user.password) {
+            logError("User has no password set", null, { 
+                userId: user.id,
+                email 
+            });
             return res.status(500).json({ error: "Password not set for this user" });
         }
 
@@ -420,10 +484,18 @@ export const login = async (req, res) => {
 
         const formattedUser = await formatUserResponse(user);
 
+        logInfo('User logged in successfully', { 
+            userId: user.id,
+            email: user.email,
+            role: user.role
+        });
+
         res.status(200).json(formattedUser);
 
     } catch (error) {
-        console.log("Error in login controller", error.message);
+        logError("Error in login controller", error, { 
+            email: req.body?.email 
+        });
         res.status(500).json({ error: "Internal server error" });
     }
 };
@@ -431,9 +503,14 @@ export const login = async (req, res) => {
 export const logout = async (req, res) => {
     try {
         res.cookie("jwt", "", { maxAge: 0 });
+
+        logInfo('User logged out successfully', { 
+            userId: req.user?.id 
+        });
+
         res.status(200).json({ message: "User logged out successfully" });
     } catch (error) {
-        console.log("Error in logout controller", error.message);
+        logError("Error in logout controller", error);
         res.status(500).json({ error: "Internal server error" });
     }
 };
@@ -464,7 +541,9 @@ export const getAuthUser = async (req, res) => {
         
         res.status(200).json({ user: formattedUser });
     } catch (error) {
-        console.log("Error in getAuthUser controller", error.message);
+        logError("Error in getAuthUser controller", error, { 
+            userId: req.user?.id 
+        });
         res.status(500).json({ error: "Internal server error" });
     }
 };
@@ -475,6 +554,9 @@ export const updateUser = async (req, res) => {
         const { name, surname, salary, role, email } = req.body;
 
         if (!req.user) {
+            logWarn('Unauthorized updateUser attempt', {
+                ip: req.ip
+            });
             return res.status(401).json({ error: "Unauthorized" });
         }
 
@@ -487,6 +569,12 @@ export const updateUser = async (req, res) => {
         }
 
         if (!canManageRole(req.user.role, userToUpdate.role)) {
+            logWarn('Unauthorized user update attempt', { 
+                updaterId: req.user.id,
+                updaterRole: req.user.role,
+                targetId: id,
+                targetRole: userToUpdate.role
+            });
             return res.status(403).json({
                 error: "Forbidden: You cannot update users with equal or higher roles"
             });
@@ -499,6 +587,10 @@ export const updateUser = async (req, res) => {
             });
 
             if (ownedCount > 0) {
+                logWarn('Attempt to demote Business Admin with owned businesses', { 
+                    userId: id,
+                    ownedBusinessCount: ownedCount
+                });
                 return res.status(400).json({
                     error: "Cannot change role of a Business Admin who owns businesses. Transfer ownership first."
                 });
@@ -508,6 +600,11 @@ export const updateUser = async (req, res) => {
         // Prevent promoting to BUSINESS_ADMIN if user is assigned to a business
         if (role && role === 'BUSINESS_ADMIN' && userToUpdate.role !== 'BUSINESS_ADMIN') {
             if (userToUpdate.businessId) {
+                logWarn('Attempt to promote to Business Admin while assigned to business', { 
+                    userId: id,
+                    businessId: userToUpdate.businessId
+                });
+
                 return res.status(400).json({
                     error: "Cannot promote to Business Admin while user is assigned to a business."
                 });
@@ -575,13 +672,22 @@ export const updateUser = async (req, res) => {
 
         const formattedUser = await formatUserResponse(updatedUser);
 
+        logInfo('User updated successfully', { 
+            userId: id,
+            updatedBy: req.user.id,
+            changes: Object.keys(updateData)
+        });
+
         res.status(200).json({
             message: "User updated successfully",
             user: formattedUser
         });
 
     } catch (error) {
-        console.log("Error in updateUser controller", error.message);
+        logError("Error in updateUser controller", error, { 
+            userId: req.params?.id,
+            updaterId: req.user?.id
+        });
         res.status(500).json({ error: "Internal server error" });
     }
 };
@@ -591,10 +697,14 @@ export const deleteUser = async (req, res) => {
         const { id } = req.params;
 
         if (!req.user) {
+            logWarn('Unauthorized deleteUser attempt', {
+                ip: req.ip
+            });
             return res.status(401).json({ error: "Unauthorized" });
         }
 
         if (req.user.id === id) {
+            logWarn('User attempted to delete own account', { userId: id });
             return res.status(400).json({ error: "You cannot delete your own account" });
         }
 
@@ -607,6 +717,12 @@ export const deleteUser = async (req, res) => {
         }
 
         if (!canManageRole(req.user.role, userToDelete.role)) {
+            logWarn('Unauthorized user deletion attempt', { 
+                deleterId: req.user.id,
+                deleterRole: req.user.role,
+                targetId: id,
+                targetRole: userToDelete.role
+            });
             return res.status(403).json({ 
                 error: "Forbidden: You cannot delete users with equal or higher roles" 
             });
@@ -616,12 +732,22 @@ export const deleteUser = async (req, res) => {
             where: { id }
         });
 
+        logInfo('User deleted successfully', { 
+            deletedUserId: id,
+            deletedBy: req.user.id,
+            deletedUserEmail: userToDelete.email
+        });
+
+
         res.status(200).json({
             message: "User deleted successfully"
         });
 
     } catch (error) {
-        console.log("Error in deleteUser controller", error.message);
+        logError("Error in deleteUser controller", error, { 
+            userId: req.params?.id,
+            deleterId: req.user?.id
+        });
         res.status(500).json({ error: "Internal server error" });
     }
 };
@@ -631,6 +757,9 @@ export const resetUserPassword = async (req, res) => {
         const { id } = req.params;
 
         if (!req.user) {
+            logWarn('Unauthorized reserUserPassword attempt', {
+                ip: req.ip
+            });
             return res.status(401).json({ error: "Unauthorized" });
         }
 
@@ -643,6 +772,13 @@ export const resetUserPassword = async (req, res) => {
         }
 
         if (!canManageRole(req.user.role, userToReset.role)) {
+            logWarn('Unauthorized password reset attempt', { 
+                resetById: req.user.id,
+                resetByRole: req.user.role,
+                targetId: id,
+                targetRole: userToReset.role
+            });
+
             return res.status(403).json({ 
                 error: "Forbidden: You cannot reset passwords for users with equal or higher roles" 
             });
@@ -656,12 +792,22 @@ export const resetUserPassword = async (req, res) => {
             }
         });
 
+        logInfo('User password reset successfully', { 
+            userId: id,
+            resetBy: req.user.id,
+            userEmail: userToReset.email
+        });
+
+
         res.status(200).json({
             message: "Password reset successfully. User will need to set a new password on next login."
         });
 
     } catch (error) {
-        console.log("Error in resetUserPassword controller", error.message);
+        logError("Error in resetUserPassword controller", error, { 
+            userId: req.params?.id,
+            resetById: req.user?.id
+        });
         res.status(500).json({ error: "Internal server error" });
     }
 };
