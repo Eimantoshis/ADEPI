@@ -174,7 +174,6 @@ function Business({ user, setUser, setSelectedBusiness }) {
         setActionLoading(true);
         
         try {
-            //console.log(businessId);
             const res = await fetch(`/api/places/create/${managingPlacesBusiness.id}`, {
                 method: 'POST',
                 headers: {
@@ -400,6 +399,15 @@ function Business({ user, setUser, setSelectedBusiness }) {
         return labels[type] || type;
     };
 
+    const getEmptyStateMessage = () => {
+        if (user.role === 'SUPER_ADMIN') {
+            return 'No businesses have been created yet.';
+        } else if (user.role === 'BUSINESS_ADMIN') {
+            return 'No businesses yet. Create your first one!';
+        }
+        return 'No businesses available.';
+    };
+
     return (
         <div className="min-h-screen bg-gray-50 p-8">
             <div className="max-w-4xl mx-auto mb-8">
@@ -439,7 +447,11 @@ function Business({ user, setUser, setSelectedBusiness }) {
                     </div>
                 ) : businesses.length === 0 ? (
                     <div className="text-center py-12 bg-white border-2 border-gray-300">
-                        <p className="text-gray-500">No businesses yet. Create your first one!</p>
+                        <p className="text-gray-500">
+                            {user.role === 'SUPER_ADMIN' 
+                                ? 'No businesses have been created yet.' 
+                                : 'No businesses yet. Create your first one!'}
+                        </p>
                     </div>
                 ) : (
                     <div className="space-y-4">
