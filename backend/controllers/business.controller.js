@@ -561,3 +561,110 @@ export const getBusinessPlaces = async (req, res) => {
         res.status(500).json({ error: "Internal server error" });
     }
 };
+
+export const getStaffMonthlyTips = async (req, res) => {
+    try {
+        const { id: businessId } = req.params;
+
+        if (!req.user) {
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+        
+        const business = await prisma.business.findUnique({
+            where: { id: businessId },
+            select: { id: true, owner: true }
+        });
+
+        if (!business) {
+            return res.status(404).json({ error: "Business not found" });
+        }
+        
+        const hasAccess =
+            req.user.role === "SUPER_ADMIN" ||
+            (req.user.role === "BUSINESS_ADMIN" && business.owner === req.user.id) ||
+            (req.user.role === "MANAGER" && req.user.businessId === businessId);
+
+        if (!hasAccess) {
+            return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+        }
+        
+        const now = new Date();
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        const startOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+        
+        const workers = await prisma.user.findMany({
+            where: {
+                businessId,
+                role: "WORKER"
+            },
+            select: {
+                id: true,
+                name: true,
+                surname: true,
+                email: true,
+                salary: true
+            }
+        });
+        
+        const tipsAgg = await prisma.orderPayment.groupBy({
+            by: ["orderId"],
+            where: {
+                tip: { not: null },
+                dateTime: {
+                    gte: startOfMonth,
+                    lt: startOfNextMonth
+                },
+                order: {
+                    businessId
+                }
+            },
+            _sum: {
+                tip: true
+            }
+        });
+        
+        const tipsByOrder = new Map(
+            tipsAgg.map(t => [t.orderId, Number(t._sum.tip)])
+        );
+        
+        const orders = await prisma.order.findMany({
+            where: {
+                businessId,
+                dateTime: {
+                    gte: startOfMonth,
+                    lt: startOfNextMonth
+                }
+            },
+            select: {
+                id: true,
+                userId: true
+            }
+        });
+        
+        const tipsByUser = {};
+        for (const order of orders) {
+            const tip = tipsByOrder.get(order.id);
+            if (!tip) continue;
+
+            tipsByUser[order.userId] =
+                (tipsByUser[order.userId] || 0) + tip;
+        }
+        
+        const result = workers.map(worker => ({
+            id: worker.id,
+            name: worker.name,
+            surname: worker.surname,
+            email: worker.email,
+            salary: worker.salary,
+            monthlyTips: tipsByUser[worker.id] || 0
+        }));
+
+        res.status(200).json({
+            staff: result
+        });
+
+    } catch (error) {
+        console.log("Error in getStaffMonthlyTips controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
