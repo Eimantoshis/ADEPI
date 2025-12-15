@@ -34,7 +34,6 @@ const DiscountCreationPage = () => {
           setEndDate(discount.endDate?.slice(0, 10) || '');
           setApplyToIndividual(data.discount.individualItemDiscount);
           setSelectedProductId(discount.productId || null);
-            console.log(discount);
           if (discount.individualItemDiscount) {
             const prodRes = await fetch('/api/products');
             const prodData = await prodRes.json();
@@ -60,7 +59,6 @@ const DiscountCreationPage = () => {
   useEffect(() => {
     if (applyToIndividual && products.length && selectedProductId) {
       const product = products.find(p => p.id === selectedProductId);
-      console.log(selectedProductName);
 
       if (product) setSelectedProductName(product.name);
     }
@@ -154,7 +152,8 @@ const DiscountCreationPage = () => {
       }
   
       navigate('/discounts');
-    } catch (err) {
+    } 
+    catch (err) {
       console.error(err);
     }
   };
@@ -189,19 +188,24 @@ const DiscountCreationPage = () => {
             </div>
 
             <div className="flex gap-4">
+              <div className="flex-1">
+                <label className="block mb-1 text-sm font-medium">Start date*</label>
                 <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="flex-1 px-4 py-3 border-2 border-gray-800 rounded focus:outline-none focus:ring-2 focus:ring-gray-400"
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="w-full px-4 py-3 border-2 border-gray-800 rounded focus:outline-none focus:ring-2 focus:ring-gray-400"
                 />
+              </div>
+              <div className="flex-1">
+                <label className="block mb-1 text-sm font-medium">End date</label>
                 <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                placeholder="End date"
-                className="flex-1 px-4 py-3 border-2 border-gray-800 rounded focus:outline-none focus:ring-2 focus:ring-gray-400"
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="w-full px-4 py-3 border-2 border-gray-800 rounded focus:outline-none focus:ring-2 focus:ring-gray-400"
                 />
+              </div>
             </div>
 
             <div className="bg-gray-400 rounded flex items-center justify-between px-4 py-3">

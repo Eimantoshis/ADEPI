@@ -15,7 +15,8 @@ const DiscountMainPage = () => {
   const navigate = useNavigate();
   const [discounts, setDiscounts] = useState([]);
   const [loading, setLoading] = useState(true);
-
+  const [products, setProducts] = useState([]);
+  
   useEffect(() => {
     const fetchDiscounts = async () => {
       try {
@@ -25,18 +26,45 @@ const DiscountMainPage = () => {
         const data = await res.json();
         if (res.ok) {
           setDiscounts(data.discounts || []);
-        } else {
+        } 
+        else {
           console.error("Failed to fetch discounts", data.error);
         }
-      } catch (err) {
+      } 
+      catch (err) {
         console.error("Error fetching discounts:", err);
-      } finally {
+      } 
+      finally {
         setLoading(false);
       }
     };
 
     fetchDiscounts();
   }, []);
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        const res = await fetch('/api/products');
+        const data = await res.json();
+        setProducts(data.products);
+      } 
+      catch (err) {
+        console.error('Error fetching products:', err);
+      } 
+
+    };
+  
+    fetchProducts();
+  }, []);
+
+  const productMap = React.useMemo(() => {
+    const map = {};
+    for (const p of products) {
+      map[String(p.id)] = p;
+    }
+    return map;
+  }, [products]);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -77,14 +105,21 @@ const DiscountMainPage = () => {
                 </div>
                 <div className="text-sm text-gray-600">
                   Expires in: 
-                  {
-                  discount.endDate ? " " +getDaysBetween(new Date(), new Date(discount.endDate)) + " days" : " never"}
+                  {discount.endDate ? " " +getDaysBetween(new Date(), new Date(discount.endDate)) + " days" : " never"}
                 </div>
               </div>
 
-              <div>
+              <div className="text-right">
                 Type:
-                {discount.individualItemDiscount ? " Product" : " Order"}
+                {discount.individualItemDiscount ? (
+                  <> Product
+                  <div>
+                    {productMap[String(discount.products[0].id)]?.name || '—'}
+                  </div>
+                  </>
+                  ) :  (
+                    " Order"
+                  )}
               </div>
             </div>
           ))

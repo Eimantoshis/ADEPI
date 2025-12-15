@@ -10,6 +10,9 @@ export const getDiscounts = async (req, res) => {
         business: {
           users: { some: { id: req.user.id } }
         }
+      },
+      include: {
+        products: true  // <-- add this
       }
     });
 
@@ -115,6 +118,7 @@ export const createDiscount = async (req, res) => {
         percentDiscount,
         amount,
         individualItemDiscount,
+        productId
       } = req.body;
   
       const discount = await prisma.discount.findUnique({
@@ -142,7 +146,12 @@ export const createDiscount = async (req, res) => {
             percentDiscount: percentDiscount ?? discount.percentDiscount,
             amount: amount ?? discount.amount,
             individualItemDiscount:
-              individualItemDiscount ?? discount.individualItemDiscount
+              individualItemDiscount ?? discount.individualItemDiscount,
+            ...(productId && individualItemDiscount && {
+              products: {
+                set: productId ? [{ id: productId }] : []
+              }
+              })
           }
         });
       });
