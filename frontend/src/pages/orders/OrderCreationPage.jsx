@@ -241,9 +241,9 @@ function OrderCreationPage() {
             (d) =>
                 d.individualItemDiscount === true &&
                 (
-                    // jei API grąžina products:[{id}]
+                    // If API returns products:[{id}]
                     d.products?.some((p) => p.id === productId) ||
-                    // jei API grąžina productIds:[]
+                    // IF API returns productIds:[]
                     d.productIds?.includes(productId)
                 )
         ) || null;
