@@ -17,14 +17,17 @@ import OrderMainPage from './pages/orders/Orders.jsx';
 import OrderCreationPage from './pages/orders/OrderCreationPage.jsx';
 
 import Staff from './pages/Staff.jsx';
+import Business from './pages/Business.jsx';
 import Taxes from './pages/Taxes.jsx';
 
 import DiscountMainPage from './pages/discounts/DiscountMainPage.jsx';
 import DiscountCreationPage from './pages/discounts/DiscountCreationPage.jsx';
+import ReservationsPage from "./pages/reservations/ReservationsPage";
 
 function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [selectedBusiness, setSelectedBusiness] = useState(null);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -77,37 +80,94 @@ function App() {
         {user?.role === "MANAGER" && (
           <>
             <Route path="/" element={<ManagerHomePage user={user} setUser={setUser} />} />
-            <Route path="/products" element={<ProductsMainPage />} />
-            <Route path="/products/add" element={<ProductCreationPage />} />
+
+            <Route path="/products" element={<ProductsMainPage user={user} />} />
+            <Route path="/products/add" element={<ProductCreationPage user={user} />} />
             <Route path="/products/:id" element={<ProductEditPage />} />
+
             <Route path="/orders" element={<OrderMainPage />} />
             <Route path="/orders/create" element={<OrderCreationPage />} />
             <Route path="/orders/:id" element={<OrderCreationPage />} />
             <Route path="/discounts" element={<DiscountMainPage />}/>
             <Route path="/discounts/create" element={<DiscountCreationPage />}/>
             <Route path="/discounts/edit/:id" element={<DiscountCreationPage />} />
+            <Route path="/reservations" element={<ReservationsPage />} />
           </>
         )}
+
 
         {/* OWNER ROUTES */}
         {user?.role === "BUSINESS_ADMIN" && (
           <>
-            <Route path="/orders" element={<OrderMainPage />} />
             <Route path="/" element={<OwnerHomePage user={user} setUser={setUser} />} />
+
+            <Route path="/business" element={
+              <Business
+                user={user}
+                setUser={setUser}
+                setSelectedBusiness={setSelectedBusiness}
+              />
+            } />
+
+            <Route path="/products" element={<ProductsMainPage user={user} />} />
+            <Route path="/products/add" element={<ProductCreationPage user={user} />} />
+
+            <Route path="/orders" element={<OrderMainPage />} />
             <Route path="/orders/create" element={<OrderCreationPage />} />
             <Route path="/orders/:id" element={<OrderCreationPage />} />
-            <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
+
+            <Route path="/reservations" element={<ReservationsPage />} />
+
+            <Route path="/staff" element={
+              <Staff
+                user={user}
+                setUser={setUser}
+                selectedBusiness={selectedBusiness}
+                setSelectedBusiness={setSelectedBusiness}
+              />
+            } />
+
             <Route path="/taxes" element={<Taxes user={user} />} />
           </>
-
-          
         )}
+
+
 
         {/* SUPER ADMIN ROUTES */}
         {user?.role === "SUPER_ADMIN" && (
           <>
-            <Route path="/" element={<ManagerHomePage user={user} setUser={setUser} />} />
-            <Route path="/staff" element={<Staff user={user} setUser={setUser} />} />
+            <Route 
+              path="/" 
+              element={
+                <SuperAdminHomePage 
+                  user={user} 
+                  setUser={setUser}
+                  selectedBusiness={selectedBusiness}
+                  setSelectedBusiness={setSelectedBusiness}
+                />
+              } 
+            />
+            <Route 
+              path="/business" 
+              element={
+                <Business 
+                  user={user} 
+                  setUser={setUser} 
+                  setSelectedBusiness={setSelectedBusiness}
+                />
+              } 
+            />
+            <Route 
+              path="/staff" 
+              element={
+                <Staff 
+                  user={user} 
+                  setUser={setUser} 
+                  selectedBusiness={selectedBusiness}
+                  setSelectedBusiness={setSelectedBusiness}
+                />
+              } 
+            />
           </>
         )}
 
@@ -116,7 +176,6 @@ function App() {
       </Routes>
     </BrowserRouter>
   )
-
 }
 
 export default App;

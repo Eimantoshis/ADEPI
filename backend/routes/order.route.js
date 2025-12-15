@@ -7,6 +7,10 @@ const router = express.Router();
 
 router.use(protectRoute);
 
+router.get(
+    "/my-monthly-tips",
+    orderController.getMyMonthlyTips
+);
 
 router.get("/", orderController.getOrders);
 

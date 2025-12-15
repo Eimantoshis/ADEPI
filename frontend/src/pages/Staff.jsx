@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { User, ArrowLeft, AlertCircle, CheckCircle, X } from 'lucide-react';
+import { User, ArrowLeft, AlertCircle, CheckCircle, X, Building2 } from 'lucide-react';
 import { BackButton } from '../components/BackButton';
+import { useNavigate } from 'react-router-dom';
 
-function Staff({ user }) {
-    const navigate = useNavigate();
+function Staff({ user, selectedBusiness, setSelectedBusiness }) {
     const [employees, setEmployees] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -15,6 +14,8 @@ function Staff({ user }) {
     const [confirmAction, setConfirmAction] = useState(null);
     const [showSuccessPopup, setShowSuccessPopup] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
+
+    const [monthlyTips, setMonthlyTips] = useState({});
     
     const [editingEmployee, setEditingEmployee] = useState(null);
     const [formData, setFormData] = useState({
@@ -25,35 +26,13 @@ function Staff({ user }) {
         role: ''
     });
 
-    // Determine page title and default role based on user
-    const getPageConfig = () => {
-        if (user.role === 'SUPER_ADMIN') {
-            return {
-                title: 'Business Owners',
-                buttonText: 'Create New Owner',
-                defaultRole: 'BUSINESS_ADMIN'
-            };
-        } else if (user.role === 'BUSINESS_ADMIN') {
-            return {
-                title: 'Employees',
-                buttonText: 'Create New Employee',
-                defaultRole: 'WORKER'
-            };
-        }
-        return {
-            title: 'Staff',
-            buttonText: 'Create New Staff',
-            defaultRole: 'WORKER'
-        };
-    };
-
-    const pageConfig = getPageConfig();
+    const navigate = useNavigate();
 
     useEffect(() => {
-        fetchEmployees();
-    }, []);
+        void fetchEmployees();
+        void fetchMonthlyTips();
+    }, [selectedBusiness]);
 
-    // Auto-hide success popup after 3 seconds
     useEffect(() => {
         if (showSuccessPopup) {
             const timer = setTimeout(() => {
@@ -66,7 +45,11 @@ function Staff({ user }) {
     const fetchEmployees = async () => {
         try {
             setLoading(true);
-            const res = await fetch('/api/auth/users', {
+            const url = selectedBusiness 
+                ? `/api/business/${selectedBusiness.id}/users`
+                : '/api/auth/users';
+            
+            const res = await fetch(url, {
                 credentials: 'include'
             });
             
@@ -84,6 +67,32 @@ function Staff({ user }) {
         }
     };
 
+    const fetchMonthlyTips = async () => {
+        if (!selectedBusiness) return;
+
+        try {
+            const res = await fetch(
+                `/api/business/${selectedBusiness.id}/staff-monthly-tips`,
+                { credentials: 'include' }
+            );
+
+            if (!res.ok) {
+                throw new Error('Failed to fetch monthly tips');
+            }
+
+            const data = await res.json();
+            
+            const tipsMap = {};
+            for (const staff of data.staff) {
+                tipsMap[staff.id] = staff.monthlyTips;
+            }
+
+            setMonthlyTips(tipsMap);
+        } catch (error) {
+            console.error('Error fetching monthly tips:', error);
+        }
+    };
+
     const showSuccess = (message) => {
         setSuccessMessage(message);
         setShowSuccessPopup(true);
@@ -92,12 +101,13 @@ function Staff({ user }) {
     const handleCreateNew = () => {
         setError('');
         setEditingEmployee(null);
+        const defaultRole = selectedBusiness ? 'WORKER' : (user.role === 'SUPER_ADMIN' ? 'BUSINESS_ADMIN' : 'WORKER');
         setFormData({
             name: '',
             surname: '',
             email: '',
             salary: '',
-            role: pageConfig.defaultRole
+            role: defaultRole
         });
         setShowModal(true);
     };
@@ -125,7 +135,6 @@ function Staff({ user }) {
         
         try {
             if (editingEmployee) {
-                // Update existing user
                 const res = await fetch(`/api/auth/users/${editingEmployee.id}`, {
                     method: 'PUT',
                     headers: {
@@ -148,10 +157,10 @@ function Staff({ user }) {
                 }
 
                 await fetchEmployees();
+                await fetchMonthlyTips();
                 setShowModal(false);
                 showSuccess('User updated successfully');
             } else {
-                // Create new user
                 const res = await fetch('/api/auth/users', {
                     method: 'POST',
                     headers: {
@@ -164,7 +173,7 @@ function Staff({ user }) {
                         surname: formData.surname,
                         salary: formData.salary ? parseFloat(formData.salary) : null,
                         role: formData.role,
-                        businessId: user.role === 'SUPER_ADMIN' ? null : user.businessId
+                        businessId: selectedBusiness?.id || null
                     })
                 });
 
@@ -175,6 +184,7 @@ function Staff({ user }) {
                 }
 
                 await fetchEmployees();
+                await fetchMonthlyTips();
                 setShowModal(false);
                 showSuccess('User created successfully');
             }
@@ -215,6 +225,7 @@ function Staff({ user }) {
             }
 
             await fetchEmployees();
+            await fetchMonthlyTips();
             setShowModal(false);
             showSuccess('User deleted successfully');
         } catch (error) {
@@ -254,6 +265,7 @@ function Staff({ user }) {
             }
 
             await fetchEmployees();
+            await fetchMonthlyTips();
             setShowModal(false);
             showSuccess(data.message || 'Password reset successfully');
         } catch (error) {
@@ -274,25 +286,46 @@ function Staff({ user }) {
     };
 
     const getAvailableRoles = () => {
-        if (user.role === 'SUPER_ADMIN') {
+        if (selectedBusiness) {
+            // When managing a specific business, only offer Manager and Worker
+            return ['MANAGER', 'WORKER'];
+        } else if (user.role === 'SUPER_ADMIN') {
             return ['BUSINESS_ADMIN', 'MANAGER', 'WORKER'];
         } else if (user.role === 'BUSINESS_ADMIN') {
             return ['MANAGER', 'WORKER'];
-        } else if (user.role === 'MANAGER') {
-            return ['WORKER'];
         }
         return [];
     };
 
+    const getPageTitle = () => {
+        if (selectedBusiness) {
+            return `${selectedBusiness.name} - Employees`;
+        }
+        return user.role === 'SUPER_ADMIN' ? 'Business Owners' : 'Employees';
+    };
+
+    const getButtonText = () => {
+        if (selectedBusiness) {
+            return 'Add Employee';
+        }
+        return user.role === 'SUPER_ADMIN' ? 'Create New Owner' : 'Create New Employee';
+    };
+    const handleBack = () => {
+        if (selectedBusiness && setSelectedBusiness) {
+            setSelectedBusiness(null);
+            navigate('/business');
+        } else {
+            navigate('/');
+        }
+    };
+
     return (
         <div className="min-h-screen bg-gray-50 p-8">
-            {/* Header */}
             <div className="max-w-4xl mx-auto mb-8">
                 <BackButton
-                    onClick={() => navigate('/')}
+                    onClick={handleBack}
                     className="flex items-center text-gray-700 hover:text-gray-900 mb-6"
                 >
-                    <ArrowLeft className="w-5 h-5 mr-2" />
                     Back
                 </BackButton>
 
@@ -304,14 +337,14 @@ function Staff({ user }) {
                 
                 <div className="flex justify-between items-center mb-8">
                     <div className="flex items-center space-x-8">
-                        <h1 className="text-2xl font-semibold">{pageConfig.title}</h1>
+                        <h1 className="text-2xl font-semibold">{getPageTitle()}</h1>
                         <span className="text-gray-600">Total: {employees.length}</span>
                     </div>
                     <button 
                         onClick={handleCreateNew}
                         className="px-6 py-2 border-2 border-black rounded-full hover:bg-gray-100 transition font-medium"
                     >
-                        {pageConfig.buttonText}
+                        {getButtonText()}
                     </button>
                 </div>
 
@@ -332,24 +365,53 @@ function Staff({ user }) {
                                 className="bg-white border-2 border-black p-6 cursor-pointer hover:bg-gray-50 transition"
                             >
                                 <div className="flex justify-between items-start">
-                                    <div className="flex items-start space-x-4">
-                                        <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center">
+                                    <div className="flex items-start space-x-4 flex-1">
+                                        <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center flex-shrink-0">
                                             <User className="w-6 h-6 text-gray-600" />
                                         </div>
-                                        <div>
+                                        <div className="flex-1 min-w-0">
                                             <h3 className="font-semibold text-lg mb-1">
                                                 {employee.name} {employee.surname}
                                             </h3>
-                                            <p className="text-gray-500 text-sm">{employee.email}</p>
+                                            <p className="text-gray-500 text-sm mb-2">{employee.email}</p>
+                                            
+                                            {/* Business Admin - Show owned businesses */}
+                                            {employee.role === 'BUSINESS_ADMIN' && employee.ownedBusinesses && employee.ownedBusinesses.length > 0 && (
+                                                <div className="flex flex-wrap gap-2 mt-2">
+                                                    {employee.ownedBusinesses.map((business) => (
+                                                        <div 
+                                                            key={business.id}
+                                                            className="inline-flex items-center bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-medium"
+                                                        >
+                                                            <Building2 className="w-3 h-3 mr-1" />
+                                                            {business.name}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                            
+                                            {/* Manager/Worker - Show employer business */}
+                                            {(employee.role === 'MANAGER' || employee.role === 'WORKER') && employee.employerBusiness && (
+                                                <div className="inline-flex items-center bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-xs font-medium mt-2">
+                                                    <Building2 className="w-3 h-3 mr-1" />
+                                                    {employee.employerBusiness.name}
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
-                                    <div className="text-right">
+                                    <div className="text-right ml-4 flex-shrink-0">
                                         <span className="text-gray-700 font-medium">
                                             {getRoleLabel(employee.role)}
                                         </span>
                                         {employee.salary && (
                                             <p className="text-gray-500 text-sm mt-1">
                                                 ${parseFloat(employee.salary).toLocaleString()}
+                                            </p>
+                                        )}
+                                        {selectedBusiness && employee.role === 'WORKER' && (
+                                            <p className="text-green-600 text-sm mt-1 font-medium">
+                                                Tips this month: €
+                                                {(monthlyTips[employee.id] ?? 0).toFixed(2)}
                                             </p>
                                         )}
                                     </div>
@@ -455,6 +517,11 @@ function Staff({ user }) {
                             {!editingEmployee && (
                                 <p className="text-xs text-gray-600 mt-2">
                                     * User will set their password on first login
+                                    {selectedBusiness && (
+                                        <span className="block mt-1 text-blue-600">
+                                            * Will be assigned to {selectedBusiness.name}
+                                        </span>
+                                    )}
                                 </p>
                             )}
                         </div>
@@ -549,7 +616,7 @@ function Staff({ user }) {
                 </div>
             )}
 
-            <style jsx>{`
+            <style>{`
                 @keyframes slide-in {
                     from {
                         transform: translateX(100%);

@@ -1,9 +1,6 @@
-import { PrismaClient } from '../prisma/generated/index.js';
+import prisma from "../db.js";
 import bcrypt from 'bcryptjs';
 import { generateTokenAndSetCookie } from "../lib/utils/generateToken.js";
-
-const prisma = new PrismaClient();
-
 
 const roleHierarchy = {
     'SUPER_ADMIN': 4,
@@ -16,11 +13,36 @@ const canManageRole = (userRole, targetRole) => {
     return roleHierarchy[userRole] > roleHierarchy[targetRole];
 };
 
+// Helper function to format user response based on role
+const formatUserResponse = async (user) => {
+    if (user.role === 'BUSINESS_ADMIN') {
+        const ownedBusinesses = await prisma.business.findMany({
+            where: { owner: user.id },
+            select: {
+                id: true,
+                name: true,
+                email: true
+            }
+        });
+
+        const { business, businessId, password, ...rest } = user;
+        return {
+            ...rest,
+            ownedBusinesses
+        };
+    } else {
+        const { business, businessId, password, ...rest } = user;
+        return {
+            ...rest,
+            employerBusiness: business
+        };
+    }
+};
+
 export const signupSuperAdmin = async (req, res) => {
     try {
         const { email, name, surname, password, supAdminKey } = req.body;
 
-        // Verify super admin key
         if (!supAdminKey || supAdminKey !== process.env.SUP_ADMIN_KEY) {
             return res.status(403).json({ error: "Invalid super admin key" });
         }
@@ -34,7 +56,6 @@ export const signupSuperAdmin = async (req, res) => {
             return res.status(400).json({ error: "Invalid email format" });
         }
 
-        // Check if user with this email already exists
         const existingUser = await prisma.user.findFirst({ 
             where: { email } 
         });
@@ -49,34 +70,30 @@ export const signupSuperAdmin = async (req, res) => {
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
-        const result = await prisma.$transaction(async (tx) => {
-            const superAdmin = await tx.user.create({
-                data: {
-                    email,
-                    name,
-                    surname,
-                    password: hashedPassword,
-                    role: 'SUPER_ADMIN',
-                    employmentStatus: 'ACTIVE',
-                    firstLogin: false, // superadmin has password set, so no first login
-                    salary: null
-                }
-            });
-
-            return { superAdmin };
+        const superAdmin = await prisma.user.create({
+            data: {
+                email,
+                name,
+                surname,
+                password: hashedPassword,
+                role: 'SUPER_ADMIN',
+                employmentStatus: 'ACTIVE',
+                firstLogin: false,
+                salary: null
+            }
         });
 
-        generateTokenAndSetCookie(result.superAdmin.id, res);
+        generateTokenAndSetCookie(superAdmin.id, res);
 
         res.status(201).json({
             message: "Super Admin created successfully",
             user: {
-                id: result.superAdmin.id,
-                email: result.superAdmin.email,
-                name: result.superAdmin.name,
-                surname: result.superAdmin.surname,
-                role: result.superAdmin.role,
-                firstLogin: result.superAdmin.firstLogin
+                id: superAdmin.id,
+                email: superAdmin.email,
+                name: superAdmin.name,
+                surname: superAdmin.surname,
+                role: superAdmin.role,
+                firstLogin: superAdmin.firstLogin
             }
         });
 
@@ -89,15 +106,13 @@ export const signupSuperAdmin = async (req, res) => {
 export const createUser = async (req, res) => {
     try {
         const { email, name, surname, salary, role, businessId } = req.body;
+
         if (!req.user) {
             return res.status(401).json({ error: "Unauthorized" });
         }
 
-        // User can only create users with LOWER role than themselves
         if (!canManageRole(req.user.role, role)) {
-            return res.status(403).json({ 
-                error: `Forbidden: You can only create users with roles lower than ${req.user.role}` 
-            });
+            return res.status(403).json({ error: `Forbidden: You can only create users with roles lower than ${req.user.role}` });
         }
 
         if (!email || !name || !surname || !role) {
@@ -109,49 +124,53 @@ export const createUser = async (req, res) => {
             return res.status(400).json({ error: "Invalid email format" });
         }
 
-        const existingUser = await prisma.user.findFirst({ 
-            where: { email } 
-        });
+        const existingUser = await prisma.user.findFirst({ where: { email } });
         if (existingUser) {
             return res.status(400).json({ error: "Email already exists" });
         }
 
-        // Validate role
-        const validRoles = ['SUPER_ADMIN', 'BUSINESS_ADMIN', 'MANAGER', 'WORKER'];
+        const validRoles = ["SUPER_ADMIN", "BUSINESS_ADMIN", "MANAGER", "WORKER"];
         if (!validRoles.includes(role)) {
             return res.status(400).json({ error: "Invalid role" });
         }
 
-        const result = await prisma.$transaction(async (tx) => {
-            const newUser = await tx.user.create({
-                data: {
-                    email,
-                    name,
-                    surname,
-                    password: "", // Empty password - user must set on first login
-                    role,
-                    employmentStatus: 'ACTIVE',
-                    firstLogin: true, // User needs to set password on first login
-                    salary: salary ? parseFloat(salary) : null,
-                    businessId: businessId || null
-                }
-            });
+        const userData = {
+            email,
+            name,
+            surname,
+            password: "", 
+            role,
+            employmentStatus: "ACTIVE",
+            firstLogin: true,
+            salary: salary ? parseFloat(salary) : null,
+            businessId: (role === 'MANAGER' || role === 'WORKER') && businessId ? businessId : null
+        };
 
-            return { newUser };
+        const newUser = await prisma.user.create({
+            data: userData,
+            select: {
+                id: true,
+                email: true,
+                name: true,
+                surname: true,
+                role: true,
+                salary: true,
+                firstLogin: true,
+                business: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true
+                    }
+                }
+            }
         });
+
+        const formattedUser = await formatUserResponse(newUser);
 
         res.status(201).json({
             message: "User created successfully",
-            user: {
-                id: result.newUser.id,
-                email: result.newUser.email,
-                name: result.newUser.name,
-                surname: result.newUser.surname,
-                role: result.newUser.role,
-                businessId: result.newUser.businessId,
-                salary: result.newUser.salary,
-                firstLogin: result.newUser.firstLogin
-            }
+            user: formattedUser
         });
 
     } catch (error) {
@@ -162,43 +181,94 @@ export const createUser = async (req, res) => {
 
 export const getAllUsers = async (req, res) => {
     try {
-      if (!req.user) {
-        return res.status(401).json({ error: "Unauthorized" });
-      }
-  
-      const currentUserLevel = roleHierarchy[req.user.role];
-  
-      const users = await prisma.user.findMany({
-        where: {
-          role: {
-            in: Object.keys(roleHierarchy).filter(
-              role => roleHierarchy[role] < currentUserLevel
-            )
-          }
-        },
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          surname: true,
-          role: true,
-          businessId: true,
-          salary: true,
-          firstLogin: true
+        if (!req.user) {
+            return res.status(401).json({ error: "Unauthorized" });
         }
-      });
-  
-      // Prisma sorts enums alphabetically so we need this
-      const sortedUsers = users.sort((a, b) => 
-        roleHierarchy[b.role] - roleHierarchy[a.role]
-      );
-  
-      res.status(200).json({ users: sortedUsers });
+
+        const currentUserLevel = roleHierarchy[req.user.role];
+        let users;
+
+        if (req.user.role === 'SUPER_ADMIN') {
+            users = await prisma.user.findMany({
+                where: {
+                    role: {
+                        in: Object.keys(roleHierarchy).filter(
+                            role => roleHierarchy[role] < currentUserLevel
+                        )
+                    }
+                },
+                select: {
+                    id: true,
+                    email: true,
+                    name: true,
+                    surname: true,
+                    role: true,
+                    salary: true,
+                    firstLogin: true,
+                    business: {
+                        select: {
+                            id: true,
+                            name: true,
+                            email: true
+                        }
+                    }
+                },
+            });
+
+            const usersFormatted = await Promise.all(
+                users.map(user => formatUserResponse(user))
+            );
+
+            users = usersFormatted;
+
+        } else if (req.user.role === 'BUSINESS_ADMIN') {
+            const ownedBusinesses = await prisma.business.findMany({
+                where: { owner: req.user.id },
+                select: { id: true }
+            });
+
+            const businessIds = ownedBusinesses.map(b => b.id);
+
+            users = await prisma.user.findMany({
+                where: {
+                    businessId: { in: businessIds },
+                    role: { in: ['MANAGER', 'WORKER'] }
+                },
+                select: {
+                    id: true,
+                    email: true,
+                    name: true,
+                    surname: true,
+                    role: true,
+                    salary: true,
+                    firstLogin: true,
+                    business: {
+                        select: {
+                            id: true,
+                            name: true,
+                            email: true
+                        }
+                    }
+                }
+            });
+
+            users = await Promise.all(
+                users.map(user => formatUserResponse(user))
+            );
+        } else {
+            return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+        }
+
+        const sortedUsers = users.sort((a, b) => 
+            roleHierarchy[b.role] - roleHierarchy[a.role]
+        );
+
+        res.status(200).json({ users: sortedUsers });
     } catch (error) {
-      console.log("Error in getAllUsers controller", error.message);
-      res.status(500).json({ error: "Internal server error" });
+        console.log("Error in getAllUsers controller", error.message);
+        res.status(500).json({ error: "Internal server error" });
     }
-  };
+};
 
 export const checkEmail = async (req, res) => {
     try {
@@ -232,7 +302,6 @@ export const checkEmail = async (req, res) => {
     }
 };
 
-// Set password for first login
 export const setPassword = async (req, res) => {
     try {
         const { email, password, confirmPassword } = req.body;
@@ -251,6 +320,21 @@ export const setPassword = async (req, res) => {
 
         const user = await prisma.user.findFirst({
             where: { email },
+            select: {
+                id: true,
+                email: true,
+                name: true,
+                surname: true,
+                role: true,
+                firstLogin: true,
+                business: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true
+                    }
+                }
+            }
         });
 
         if (!user) {
@@ -274,14 +358,11 @@ export const setPassword = async (req, res) => {
 
         generateTokenAndSetCookie(user.id, res);
 
+        const formattedUser = await formatUserResponse(user);
+
         res.status(200).json({
             message: "Password set successfully",
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            surname: user.surname,
-            role: user.role,
-            businessId: user.businessId
+            user: formattedUser
         });
 
     } catch (error) {
@@ -300,6 +381,22 @@ export const login = async (req, res) => {
 
         const user = await prisma.user.findFirst({
             where: { email },
+            select: {
+                id: true,
+                email: true,
+                name: true,
+                surname: true,
+                role: true,
+                password: true,
+                firstLogin: true,
+                business: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true
+                    }
+                }
+            }
         });
 
         if (!user) {
@@ -321,14 +418,9 @@ export const login = async (req, res) => {
 
         generateTokenAndSetCookie(user.id, res);
 
-        res.status(200).json({
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            surname: user.surname,
-            role: user.role,
-            businessId: user.businessId
-        });
+        const formattedUser = await formatUserResponse(user);
+
+        res.status(200).json(formattedUser);
 
     } catch (error) {
         console.log("Error in login controller", error.message);
@@ -356,11 +448,21 @@ export const getAuthUser = async (req, res) => {
                 name: true,
                 surname: true,
                 role: true,
-                businessId: true
+                business: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        address: true,
+                        country: true
+                    }
+                }
             }
         });
+
+        const formattedUser = await formatUserResponse(user);
         
-        res.status(200).json({ user });
+        res.status(200).json({ user: formattedUser });
     } catch (error) {
         console.log("Error in getAuthUser controller", error.message);
         res.status(500).json({ error: "Internal server error" });
@@ -384,18 +486,38 @@ export const updateUser = async (req, res) => {
             return res.status(404).json({ error: "User not found" });
         }
 
-        // Check if the current user can manage this user's role
         if (!canManageRole(req.user.role, userToUpdate.role)) {
-            return res.status(403).json({ 
-                error: "Forbidden: You cannot update users with equal or higher roles" 
+            return res.status(403).json({
+                error: "Forbidden: You cannot update users with equal or higher roles"
             });
         }
 
-        // If role is being changed, verify they can manage the new role too
+        // Check if changing from BUSINESS_ADMIN who owns businesses
+        if (userToUpdate.role === 'BUSINESS_ADMIN' && role && role !== 'BUSINESS_ADMIN') {
+            const ownedCount = await prisma.business.count({
+                where: { owner: userToUpdate.id }
+            });
+
+            if (ownedCount > 0) {
+                return res.status(400).json({
+                    error: "Cannot change role of a Business Admin who owns businesses. Transfer ownership first."
+                });
+            }
+        }
+
+        // Prevent promoting to BUSINESS_ADMIN if user is assigned to a business
+        if (role && role === 'BUSINESS_ADMIN' && userToUpdate.role !== 'BUSINESS_ADMIN') {
+            if (userToUpdate.businessId) {
+                return res.status(400).json({
+                    error: "Cannot promote to Business Admin while user is assigned to a business."
+                });
+            }
+        }
+
         if (role && role !== userToUpdate.role) {
             if (!canManageRole(req.user.role, role)) {
-                return res.status(403).json({ 
-                    error: `Forbidden: You cannot assign the role ${role}` 
+                return res.status(403).json({
+                    error: `Forbidden: You cannot assign the role ${role}`
                 });
             }
 
@@ -405,7 +527,6 @@ export const updateUser = async (req, res) => {
             }
         }
 
-        // If email is being changed, validate and check for duplicates
         if (email && email !== userToUpdate.email) {
             const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
             if (!emailRegex.test(email)) {
@@ -415,7 +536,7 @@ export const updateUser = async (req, res) => {
             const existingUser = await prisma.user.findFirst({ 
                 where: { 
                     email,
-                    id: { not: id } // Exclude current user from duplicate check
+                    id: { not: id }
                 } 
             });
             
@@ -424,7 +545,6 @@ export const updateUser = async (req, res) => {
             }
         }
 
-        // Build update data
         const updateData = {};
         if (name) updateData.name = name;
         if (surname) updateData.surname = surname;
@@ -441,15 +561,23 @@ export const updateUser = async (req, res) => {
                 name: true,
                 surname: true,
                 role: true,
-                businessId: true,
                 salary: true,
-                firstLogin: true
+                firstLogin: true,
+                business: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true
+                    }
+                }
             }
         });
 
+        const formattedUser = await formatUserResponse(updatedUser);
+
         res.status(200).json({
             message: "User updated successfully",
-            user: updatedUser
+            user: formattedUser
         });
 
     } catch (error) {
@@ -466,10 +594,10 @@ export const deleteUser = async (req, res) => {
             return res.status(401).json({ error: "Unauthorized" });
         }
 
-        // Prevent users from deleting themselves
         if (req.user.id === id) {
             return res.status(400).json({ error: "You cannot delete your own account" });
         }
+
         const userToDelete = await prisma.user.findUnique({
             where: { id }
         });
@@ -478,7 +606,6 @@ export const deleteUser = async (req, res) => {
             return res.status(404).json({ error: "User not found" });
         }
 
-        // Check if the current user can manage this user's role
         if (!canManageRole(req.user.role, userToDelete.role)) {
             return res.status(403).json({ 
                 error: "Forbidden: You cannot delete users with equal or higher roles" 
@@ -521,7 +648,6 @@ export const resetUserPassword = async (req, res) => {
             });
         }
 
-        // Reset password - set to empty and mark as first login
         await prisma.user.update({
             where: { id },
             data: {
