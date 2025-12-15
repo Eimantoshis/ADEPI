@@ -43,16 +43,14 @@ export function OrderPaymentModal({
               className="flex justify-between items-center px-4 py-2 bg-gray-900 text-white text-sm border-b border-gray-700"
             >
               <div className="leading-snug break-words min-w-0 flex-1">
-  <span className="align-middle">
-    {item.displayName}
-  </span>
-
+                <span className="align-middle">
+                  {item.displayName}
+                </span>
                 {" "}
-
                 {item.discountId && (
                     <span className="inline-block align-middle text-xs px-2 py-0.5 ml-1 rounded-full bg-green-700 text-white whitespace-nowrap">
-      {getDiscountLabelById(discounts, item.discountId)}
-    </span>
+                      {getDiscountLabelById(discounts, item.discountId)}
+                    </span>
                 )}
               </div>
 

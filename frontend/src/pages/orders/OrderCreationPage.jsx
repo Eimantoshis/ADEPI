@@ -228,30 +228,35 @@ function OrderCreationPage() {
     fetchOrder();
   }, [editingOrderId]);
 
-  function getOrderDiscount(discounts) {
-    return (discounts || []).find((d) => d.individualItemDiscount === false) || null;
+  function getBestOrderDiscount(discounts) {
+    const orderDiscounts = (discounts || []).filter(
+        (d) => d.individualItemDiscount === false
+    );
+
+    if (!orderDiscounts.length) return null;
+
+    return orderDiscounts.reduce((best, current) =>
+        current.amount > best.amount ? current : best
+    );
   }
 
   function getDiscountForProduct(discounts, productId) {
     const list = discounts || [];
 
-    // 1) product-specific (individual item) discount
-    const itemDiscount =
-        list.find(
-            (d) =>
-                d.individualItemDiscount === true &&
-                (
-                    // If API returns products:[{id}]
-                    d.products?.some((p) => p.id === productId) ||
-                    // IF API returns productIds:[]
-                    d.productIds?.includes(productId)
-                )
-        ) || null;
+    // 1) product-specific discount
+    const itemDiscount = list.find(
+        (d) =>
+            d.individualItemDiscount === true &&
+            (
+                d.products?.some((p) => p.id === productId) ||
+                d.productIds?.includes(productId)
+            )
+    );
 
     if (itemDiscount) return itemDiscount;
 
-    // 2) fallback order-wide discount
-    return list.find((d) => d.individualItemDiscount === false) || null;
+    // 2) BEST order-wide discount
+    return getBestOrderDiscount(list);
   }
 
   function round2(n) {
