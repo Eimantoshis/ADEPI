@@ -1,10 +1,20 @@
 import { useState } from "react";
 
+function getDiscountLabelById(discounts, id) {
+  if (!id) return null;
+  const d = discounts?.find((x) => x.id === id);
+  if (!d) return null;
+  return d.percentDiscount
+    ? `-${d.amount}%`
+    : `-${Number(d.amount).toFixed(2)} €`;
+}
+
 
 export function OrderPaymentModal({
   tableName,
   items,
   total,
+  discounts,
   onCancel,
   onConfirm,
 }) {
@@ -30,35 +40,64 @@ export function OrderPaymentModal({
           {items.map((item) => (
             <div
               key={item.orderItemId}
-              className="flex justify-between px-2 py-1 bg-gray-900 text-white text-sm border-b border-gray-700"
+              className="flex justify-between items-center px-4 py-2 bg-gray-900 text-white text-sm border-b border-gray-700"
             >
-              <span>{item.displayName}</span>
-              <span>{item.totalPrice.toFixed(2)}</span>
+              <div className="leading-snug break-words min-w-0 flex-1">
+  <span className="align-middle">
+    {item.displayName}
+  </span>
+
+                {" "}
+
+                {item.discountId && (
+                    <span className="inline-block align-middle text-xs px-2 py-0.5 ml-1 rounded-full bg-green-700 text-white whitespace-nowrap">
+      {getDiscountLabelById(discounts, item.discountId)}
+    </span>
+                )}
+              </div>
+
+              <span className="shrink-0 font-semibold">
+                {item.totalPrice.toFixed(2)} €
+              </span>
             </div>
           ))}
         </div>
 
         <div className="flex justify-between px-2 py-1 bg-gray-300 mb-3">
           <span className="font-semibold">Total:</span>
-          <span className="font-semibold">{total.toFixed(2)}</span>
+          <span className="font-semibold">{total.toFixed(2)} €</span>
         </div>
 
-        <input
-          className="w-full border border-black px-2 py-1 mb-2 bg-white"
-          type="number"
-          step="0.01"
-          value={paidAmount}
-          onChange={(e) => setPaidAmount(e.target.value)}
-        />
+        <div className="mb-2">
+          <label className="block text-sm font-semibold mb-1">
+            Paid amount (€)
+          </label>
 
-        <input
-          className="w-full border border-black px-2 py-1 mb-2 bg-white"
-          type="number"
-          step="0.01"
-          placeholder="Tip"
-          value={tip}
-          onChange={(e) => setTip(e.target.value)}
-        />
+          <input
+              className="w-full border border-black px-2 py-1 bg-white"
+              type="number"
+              step="0.01"
+              min={total.toFixed(2)}
+              value={paidAmount}
+              onChange={(e) => setPaidAmount(e.target.value)}
+          />
+        </div>
+
+        <div className="mb-2">
+          <label className="block text-sm font-semibold mb-1">
+            Tip (€)
+          </label>
+
+          <input
+              className="w-full border border-black px-2 py-1 bg-white"
+              type="number"
+              step="0.01"
+              min="0"
+              placeholder="0.00"
+              value={tip}
+              onChange={(e) => setTip(e.target.value)}
+          />
+        </div>
 
         <div className="flex items-center border border-black bg-white mb-4">
           <select
@@ -70,7 +109,6 @@ export function OrderPaymentModal({
             <option value="CARD">Card</option>
             <option value="GIFT_CARD">Gift card</option>
           </select>
-          <div className="px-2 text-lg">›</div>
         </div>
 
         <div className="flex justify-between gap-3">
