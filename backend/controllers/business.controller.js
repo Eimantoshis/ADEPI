@@ -525,6 +525,43 @@ export const transferBusinessOwnership = async (req, res) => {
     }
 };
 
+export const getBusinessPlaces = async (req, res) => {
+    try {
+        const { businessId } = req.params;
+
+        if (!req.user) {
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        const business = await prisma.business.findUnique({
+            where: { id: businessId }
+        });
+
+        if (!business) {
+            return res.status(404).json({ error: "Business not found" });
+        }
+
+        const hasAccess = 
+            req.user.role === 'SUPER_ADMIN' || 
+            (req.user.role === 'BUSINESS_ADMIN' && business.owner === req.user.id) ||
+            req.user.businessId === businessId;
+
+        if (!hasAccess) {
+            return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+        }
+
+        const places = await prisma.place.findMany({
+            where: { businessId },
+            orderBy: { placeName: "asc" },
+        });
+
+        res.json({ places });
+    } catch (error) {
+        console.error("Error in getBusinessPlaces controller:", error);
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
 export const getStaffMonthlyTips = async (req, res) => {
     try {
         const { id: businessId } = req.params;

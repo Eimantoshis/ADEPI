@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, ArrowLeft, AlertCircle, CheckCircle, X, Users, Mail, MapPin, Phone, UserPlus, RefreshCw } from 'lucide-react';
+import { Building2, ArrowLeft, AlertCircle, CheckCircle, X, Users, Mail, MapPin, Phone, UserPlus, RefreshCw, Table2, Plus, Trash2 } from 'lucide-react';
 import { BackButton } from '../components/BackButton';
 
 function Business({ user, setUser, setSelectedBusiness }) {
@@ -14,14 +14,19 @@ function Business({ user, setUser, setSelectedBusiness }) {
     const [showConfirmDialog, setShowConfirmDialog] = useState(false);
     const [showActionMenu, setShowActionMenu] = useState(null);
     const [showTransferModal, setShowTransferModal] = useState(false);
+    const [showPlacesModal, setShowPlacesModal] = useState(false);
     const [confirmAction, setConfirmAction] = useState(null);
     const [showSuccessPopup, setShowSuccessPopup] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
     
     const [editingBusiness, setEditingBusiness] = useState(null);
     const [transferringBusiness, setTransferringBusiness] = useState(null);
+    const [managingPlacesBusiness, setManagingPlacesBusiness] = useState(null);
     const [availableAdmins, setAvailableAdmins] = useState([]);
     const [selectedNewOwner, setSelectedNewOwner] = useState('');
+    const [places, setPlaces] = useState([]);
+    const [placesLoading, setPlacesLoading] = useState(false);
+    const [newPlace, setNewPlace] = useState({ placeName: '', type: 'TABLE' });
     
     const [formData, setFormData] = useState({
         businessName: '',
@@ -84,6 +89,27 @@ function Business({ user, setUser, setSelectedBusiness }) {
         }
     };
 
+    const fetchPlaces = async (businessId) => {
+        try {
+            setPlacesLoading(true);
+            const res = await fetch(`/api/business/${businessId}/places`, {
+                credentials: 'include'
+            });
+            
+            if (!res.ok) {
+                throw new Error('Failed to fetch places');
+            }
+            
+            const data = await res.json();
+            setPlaces(data.places || []);
+        } catch (error) {
+            console.error('Error fetching places:', error);
+            setError('Failed to load places');
+        } finally {
+            setPlacesLoading(false);
+        }
+    };
+
     const showSuccess = (message) => {
         setSuccessMessage(message);
         setShowSuccessPopup(true);
@@ -127,6 +153,79 @@ function Business({ user, setUser, setSelectedBusiness }) {
         setShowActionMenu(null);
         setSelectedBusiness(business);
         navigate('/staff');
+    };
+
+    const handleManagePlaces = async (business) => {
+        setError('');
+        setManagingPlacesBusiness(business);
+        setShowActionMenu(null);
+        setNewPlace({ placeName: '', type: 'TABLE' });
+        await fetchPlaces(business.id);
+        setShowPlacesModal(true);
+    };
+
+    const handleAddPlace = async () => {
+        if (!newPlace.placeName.trim()) {
+            setError('Place name is required');
+            return;
+        }
+
+        setError('');
+        setActionLoading(true);
+        
+        try {
+            //console.log(businessId);
+            const res = await fetch(`/api/places/create/${managingPlacesBusiness.id}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                credentials: 'include',
+                body: JSON.stringify({
+                    placeName: newPlace.placeName,
+                    type: newPlace.type
+                })
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.error || 'Failed to add place');
+            }
+
+            await fetchPlaces(managingPlacesBusiness.id);
+            setNewPlace({ placeName: '', type: 'TABLE' });
+            showSuccess('Place added successfully');
+        } catch (error) {
+            setError(error.message || 'Failed to add place');
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
+    const handleDeletePlace = async (placeId) => {
+        setError('');
+        setActionLoading(true);
+        
+        try {
+            const res = await fetch(`/api/places/delete/${placeId}`, {
+                method: 'DELETE',
+                credentials: 'include'
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.error || 'Failed to delete place');
+            }
+
+            await fetchPlaces(managingPlacesBusiness.id);
+            showSuccess('Place deleted successfully');
+        } catch (error) {
+            setError(error.message || 'Failed to delete place');
+        } finally {
+            setActionLoading(false);
+        }
     };
 
     const handleTransferClick = async (business) => {
@@ -280,7 +379,6 @@ function Business({ user, setUser, setSelectedBusiness }) {
         return 'Unknown Owner';
     };
 
-    // Filter out current owner from available admins
     const getEligibleAdmins = () => {
         if (!transferringBusiness) return availableAdmins;
         
@@ -293,6 +391,15 @@ function Business({ user, setUser, setSelectedBusiness }) {
         });
     };
 
+    const getPlaceTypeLabel = (type) => {
+        const labels = {
+            TABLE: 'Table',
+            SEAT: 'Seat',
+            ROOM: 'Room'
+        };
+        return labels[type] || type;
+    };
+
     return (
         <div className="min-h-screen bg-gray-50 p-8">
             <div className="max-w-4xl mx-auto mb-8">
@@ -303,7 +410,7 @@ function Business({ user, setUser, setSelectedBusiness }) {
                     Back
                 </BackButton>
 
-                {error && !showModal && !showTransferModal && (
+                {error && !showModal && !showTransferModal && !showPlacesModal && (
                     <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
                         {error}
                     </div>
@@ -382,7 +489,6 @@ function Business({ user, setUser, setSelectedBusiness }) {
                                     </div>
                                 </div>
 
-                                {/* Action Menu */}
                                 {showActionMenu === business.id && (
                                     <div className="border-t-2 border-black bg-gray-50 p-4">
                                         <div className="flex gap-3 flex-wrap">
@@ -392,6 +498,13 @@ function Business({ user, setUser, setSelectedBusiness }) {
                                             >
                                                 <UserPlus className="w-5 h-5" />
                                                 Manage Employees
+                                            </button>
+                                            <button
+                                                onClick={() => handleManagePlaces(business)}
+                                                className="action-button px-4 py-3 bg-indigo-500 text-white font-medium hover:bg-indigo-600 transition rounded flex items-center gap-2"
+                                            >
+                                                <Table2 className="w-4 h-4" />
+                                                Places
                                             </button>
                                             <button
                                                 onClick={() => handleEditBusiness(business)}
@@ -512,6 +625,115 @@ function Business({ user, setUser, setSelectedBusiness }) {
                             >
                                 {actionLoading ? 'Saving...' : (editingBusiness ? 'Update' : 'Create')}
                             </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Places Management Modal */}
+            {showPlacesModal && managingPlacesBusiness && (
+                <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(180, 180, 180, 0.9)' }}>
+                    <div className="bg-gray-200 p-6 max-w-2xl w-full relative max-h-[90vh] overflow-y-auto">
+                        <button 
+                            onClick={() => {
+                                setShowPlacesModal(false);
+                                setError('');
+                                setManagingPlacesBusiness(null);
+                                setPlaces([]);
+                            }}
+                            className="mb-4 flex items-center text-gray-700 hover:text-gray-900"
+                            disabled={actionLoading}
+                        >
+                            <ArrowLeft className="w-5 h-5 mr-1" />
+                            Back
+                        </button>
+
+                        {error && (
+                            <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-3 py-2 text-sm">
+                                {error}
+                            </div>
+                        )}
+
+                        <div className="flex justify-center mb-6">
+                            <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center">
+                                <Table2 className="w-12 h-12 text-indigo-500" />
+                            </div>
+                        </div>
+
+                        <h2 className="text-xl font-semibold text-center mb-2">Manage Places</h2>
+                        <p className="text-center text-gray-600 mb-6">
+                            <strong>{managingPlacesBusiness.name}</strong>
+                        </p>
+
+                        {/* Add New Place */}
+                        <div className="bg-white border-2 border-black p-4 mb-6">
+                            <h3 className="font-semibold mb-3">Add New Place</h3>
+                            <div className="flex gap-3">
+                                <input
+                                    type="text"
+                                    value={newPlace.placeName}
+                                    onChange={(e) => setNewPlace({ ...newPlace, placeName: e.target.value })}
+                                    placeholder="Place Name (e.g., Table 1)"
+                                    disabled={actionLoading}
+                                    className="flex-1 px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
+                                />
+                                <select
+                                    value={newPlace.type}
+                                    onChange={(e) => setNewPlace({ ...newPlace, type: e.target.value })}
+                                    disabled={actionLoading}
+                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
+                                >
+                                    <option value="TABLE">Table</option>
+                                    <option value="SEAT">Seat</option>
+                                    <option value="ROOM">Room</option>
+                                </select>
+                                <button
+                                    onClick={handleAddPlace}
+                                    disabled={actionLoading || !newPlace.placeName.trim()}
+                                    className="px-4 py-2 bg-green-500 text-white font-medium hover:bg-green-600 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                                >
+                                    <Plus className="w-4 h-4" />
+                                    Add
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Places List */}
+                        <div className="bg-white border-2 border-black p-4">
+                            <h3 className="font-semibold mb-3">Existing Places ({places.length})</h3>
+                            
+                            {placesLoading ? (
+                                <div className="text-center py-6 text-gray-500">Loading places...</div>
+                            ) : places.length === 0 ? (
+                                <div className="text-center py-6 text-gray-500">No places yet. Add your first one above!</div>
+                            ) : (
+                                <div className="space-y-2 max-h-96 overflow-y-auto">
+                                    {places.map((place) => (
+                                        <div 
+                                            key={place.id}
+                                            className="flex items-center justify-between p-3 bg-gray-50 border border-gray-300 hover:bg-gray-100 transition"
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center">
+                                                    <Table2 className="w-5 h-5 text-indigo-600" />
+                                                </div>
+                                                <div>
+                                                    <p className="font-medium">{place.placeName}</p>
+                                                    <p className="text-sm text-gray-600">{getPlaceTypeLabel(place.type)}</p>
+                                                </div>
+                                            </div>
+                                            <button
+                                                onClick={() => handleDeletePlace(place.id)}
+                                                disabled={actionLoading}
+                                                className="p-2 text-red-600 hover:bg-red-50 rounded transition disabled:opacity-50"
+                                                title="Delete place"
+                                            >
+                                                <Trash2 className="w-5 h-5" />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>
