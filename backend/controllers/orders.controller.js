@@ -297,8 +297,6 @@ export const getMyMonthlyTips = async (req, res) => {
     });
 
     res.status(200).json({
-      month: now.getMonth() + 1,
-      year: now.getFullYear(),
       totalTips: result._sum.tip ? Number(result._sum.tip) : 0,
     });
   } catch (error) {
