@@ -15,9 +15,6 @@ router.use(protectRoute);
 // GET /api/places
 router.get("/", getPlaces);
 
-// these need to be above as they have parameters
-
-
 // GET /api/places/occupied?startTime=...&endTime=...
 router.get("/occupied", getOccupiedPlaces);
 

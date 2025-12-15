@@ -211,7 +211,6 @@ export const deletePlace = async (req, res) => {
                 _count: {
                     select: {
                         orders: true,
-                        reservations: true
                     }
                 }
             }
@@ -236,7 +235,7 @@ export const deletePlace = async (req, res) => {
         }
 
 
-        // Check if place has future reservations
+        // Check if place has future/active reservations
         const futureReservations = await prisma.reservation.count({
             where: {
                 places: {
