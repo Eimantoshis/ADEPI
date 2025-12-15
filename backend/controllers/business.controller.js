@@ -623,9 +623,6 @@ export const getStaffMonthlyTips = async (req, res) => {
         }));
 
         res.status(200).json({
-            businessId,
-            month: now.getMonth() + 1,
-            year: now.getFullYear(),
             staff: result
         });
 
