@@ -57,6 +57,29 @@ export const getOrders = async (req, res) => {
   }
 };
 
+// GET /api/orders/closed
+export const getClosedOrders = async (req, res) => {
+  try {
+    const where = {
+      business: {
+        users: { some: { id: req.user.id } },
+      },
+      status: "PAID"
+    };
+
+    const orders = await prisma.order.findMany({
+      where,
+      include: { place: true, payments: true },
+      orderBy: { dateTime: "desc" },
+    });
+
+    res.status(200).json({ orders });
+  } catch (error) {
+    console.log("Error in getClosedOrders controller", error.message);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
 // GET /api/orders/:orderId
 export const getOrderById = async (req, res) => {
     try {
@@ -265,6 +288,36 @@ export const updateOrder = async (req, res) => {
     res.status(200).json({ order: updated });
   } catch (error) {
     console.log("Error in updateOrder controller", error.message);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+// PUT /api/orders/closed/:orderId
+export const refundOrder = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+
+    const existing = await prisma.order.findFirst({
+      where: {
+        id: orderId,
+        business: {
+          users: { some: { id: req.user.id } },
+        },
+      },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: "Order not found" });
+    }
+
+    const refunded = await prisma.order.update({
+      where: { id: orderId },
+      data: { status: "REFUNDED" },
+    });
+
+    return res.status(200).json({ order: refunded });
+  } catch (error) {
+    console.log("Error in refundOrder controller", error.message);
     res.status(500).json({ error: "Internal server error" });
   }
 };

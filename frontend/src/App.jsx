@@ -15,6 +15,7 @@ import ProductEditPage from './pages/products/ProductEditPage.jsx';
 // Order pages
 import OrderMainPage from './pages/orders/Orders.jsx';
 import OrderCreationPage from './pages/orders/OrderCreationPage.jsx';
+import ClosedOrdersPage from './pages/orders/ClosedOrdersPage.jsx';
 
 import Staff from './pages/Staff.jsx';
 import Business from './pages/Business.jsx';
@@ -71,6 +72,7 @@ function App() {
             <Route path="/orders" element={<OrderMainPage />} />
             <Route path="/orders/create" element={<OrderCreationPage />} />
             <Route path="/orders/:id" element={<OrderCreationPage />} />
+            <Route path="/orders/closed" element={<ClosedOrdersPage />} />
           </>
         )}
 
@@ -86,6 +88,7 @@ function App() {
             <Route path="/orders" element={<OrderMainPage />} />
             <Route path="/orders/create" element={<OrderCreationPage />} />
             <Route path="/orders/:id" element={<OrderCreationPage />} />
+            <Route path="/orders/closed" element={<ClosedOrdersPage />} />
 
             <Route path="/reservations" element={<ReservationsPage />} />
           </>
@@ -111,6 +114,7 @@ function App() {
             <Route path="/orders" element={<OrderMainPage />} />
             <Route path="/orders/create" element={<OrderCreationPage />} />
             <Route path="/orders/:id" element={<OrderCreationPage />} />
+            <Route path="/orders/closed" element={<ClosedOrdersPage />} />
 
             <Route path="/reservations" element={<ReservationsPage />} />
 
