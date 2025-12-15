@@ -158,8 +158,16 @@ export const updateTax = async (req, res) => {
             select: { id: true }
         });
 
-        if (taxInUse) {
-            return res.status(409).json({ error: "Tax cannot be updated (in use by products)" });
+        // If tax is in use and trying to change effectiveFrom date, prevent it
+        if (taxInUse && effectiveFrom) {
+            const existingDate = new Date(tax.effectiveFrom).toISOString().split('T')[0];
+            const newDate = new Date(effectiveFrom).toISOString().split('T')[0];
+            
+            if (existingDate !== newDate) {
+                return res.status(409).json({ 
+                    error: "Cannot change start date for tax in use by products" 
+                });
+            }
         }
 
         const textPattern = /^(?!\s)[\p{L}0-9&\-_\. ]{2,50}(?<!\s)$/u;

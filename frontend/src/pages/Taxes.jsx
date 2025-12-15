@@ -97,12 +97,8 @@ function Taxes({ user }) {
                         businessIds: [tax.businessId]
                     };
                 } else {
-                    // Only add if this businessId isn't already in the group
-                    if (!grouped[key].businessIds.includes(tax.businessId)) {
-                        grouped[key].taxIds.push({ id: tax.id, businessId: tax.businessId });
-                        grouped[key].businessIds.push(tax.businessId);
-                    } else {
-                    }
+                    grouped[key].taxIds.push({ id: tax.id, businessId: tax.businessId });
+                    grouped[key].businessIds.push(tax.businessId);
                 }
             });
             
@@ -468,9 +464,9 @@ function Taxes({ user }) {
                     </div>
                 ) : (
                     <div className="space-y-4">
-                        {taxGroups.map((taxGroup, idx) => (
+                        {taxGroups.map((taxGroup) => (
                             <div 
-                                key={`${taxGroup.title}-${idx}`}
+                                key={`${taxGroup.id}`}
                                 onClick={() => handleTaxGroupClick(taxGroup)}
                                 className="bg-white border-2 border-black p-6 cursor-pointer hover:bg-gray-50 transition"
                             >

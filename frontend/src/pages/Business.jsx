@@ -399,15 +399,6 @@ function Business({ user, setUser, setSelectedBusiness }) {
         return labels[type] || type;
     };
 
-    const getEmptyStateMessage = () => {
-        if (user.role === 'SUPER_ADMIN') {
-            return 'No businesses have been created yet.';
-        } else if (user.role === 'BUSINESS_ADMIN') {
-            return 'No businesses yet. Create your first one!';
-        }
-        return 'No businesses available.';
-    };
-
     return (
         <div className="min-h-screen bg-gray-50 p-8">
             <div className="max-w-4xl mx-auto mb-8">
