@@ -3,6 +3,11 @@ import { AlertCircle, CheckCircle, X } from 'lucide-react';
 import { BackButton } from "../../components/BackButton";
 import { OrderListCard } from "../../components/OrderListCard";
 
+function capitalizeFirst(str) {
+  if (!str) return "";
+  return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+}
+
 function ClosedOrdersPage() {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -11,6 +16,7 @@ function ClosedOrdersPage() {
     const [actionLoading, setActionLoading] = useState(false);
     const [confirmAction, setConfirmAction] = useState(null);
     const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+    const [showNoRefundDialog, setShowNoRefundDialog] = useState(false);
 
     const [selectedOrder, setSelectedOrder] = useState(null);
 
@@ -22,7 +28,8 @@ function ClosedOrdersPage() {
     };
 
     useEffect(() => {
-        if(selectedOrder) {
+        if(selectedOrder && selectedOrder.status === "PAID") {
+            console.log("PAID");
             setConfirmAction({
                 type: 'refund',
                 title: 'Refund Order',
@@ -33,6 +40,10 @@ function ClosedOrdersPage() {
                 onConfirm: performRefund
             });
             setShowConfirmDialog(true);
+        }
+        else if(selectedOrder) {
+            console.log("EFFECT");
+            setShowNoRefundDialog(true);
         }
     }, [selectedOrder]);
 
@@ -96,6 +107,8 @@ function ClosedOrdersPage() {
                 total: parseFloat(o.price),
                 createdAt: o.dateTime,
                 payments: o.payments,
+                user: o.user,
+                status: o.status,
             }));
 
             setOrders(mapped);
@@ -149,8 +162,8 @@ function ClosedOrdersPage() {
                 />
             ))}
 
-            {/* Confirmation Dialog */}
-            {showConfirmDialog && confirmAction && (
+            {/* Confirmation Dialog For Refund */}
+            {showConfirmDialog && confirmAction && selectedOrder.status === "PAID" && (
                 <div className="fixed inset-0 flex items-center justify-center p-4 z-[60]" style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}>
                     <div className="bg-white rounded-lg p-6 max-w-md w-full shadow-xl">
                         <div className="flex items-center mb-4">
@@ -186,6 +199,39 @@ function ClosedOrdersPage() {
                                 }`}
                             >
                                 {actionLoading ? confirmAction.confirmingText : confirmAction.confirmText}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Dialog For Refunded/Cancelled Orders */}
+            {showNoRefundDialog && (selectedOrder.status === "REFUNDED" || selectedOrder.status === "CANCELLED") && (
+                <div className="fixed inset-0 flex items-center justify-center p-4 z-[60]" style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}>
+                    <div className="bg-white rounded-lg p-6 max-w-md w-full shadow-xl">
+                        <div className="flex items-center mb-4">
+                            <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center mr-4">
+                                <AlertCircle className="w-6 h-6 text-orange-600" />
+                            </div>
+                            <h3 className="text-xl font-semibold text-gray-900">
+                                Order {capitalizeFirst(selectedOrder.status)}
+                            </h3>
+                        </div>
+                        
+                        <p className="text-gray-600 mb-6 ml-16">
+                            Order with status {capitalizeFirst(selectedOrder.status)} cannot be refunded.
+                        </p>
+                        
+                        <div className="flex justify-end gap-3">
+                            <button
+                                onClick={() => {
+                                        setSelectedOrder(null);
+                                        setShowNoRefundDialog(false)
+                                    }
+                                }
+                                className="px-5 py-2 border-2 border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition rounded"
+                            >
+                                Ok
                             </button>
                         </div>
                     </div>

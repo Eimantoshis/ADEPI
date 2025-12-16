@@ -78,29 +78,48 @@ export const getOrders = async (req, res) => {
 };
 
 // GET /api/orders/closed
-export const getPaidOrders = async (req, res) => {
+export const getClosedOrders = async (req, res) => {
   try {
     if (!req.user) {
-      logWarn('Unauthorized getPaidOrders attempt', { 
+      logWarn('Unauthorized getClosedOrders attempt', { 
         ip: req.ip
       });
       return res.status(401).json({ error: "Unauthorized" });
     }
 
+    let filterByUser = {};
+
+    if(req.user.role === "BUSINESS_ADMIN") {
+      const ownedBusinesses = await prisma.business.findMany({
+        where : { owner: req.user.id },
+        select: { id: true }
+      })
+
+      const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+      filterByUser = {
+        businessId: { in: ownedBusinessesIds }
+      }
+    } else {
+      filterByUser = {
+        business: {
+          users: { some: { id: req.user.id } },
+        }
+      }
+    }
+
     const where = {
-      business: {
-        users: { some: { id: req.user.id } },
-      },
-      status: "PAID"
+      ...filterByUser,
+      status: { in: ["PAID", "CANCELLED", "REFUNDED"] }
     };
 
     const orders = await prisma.order.findMany({
       where,
-      include: { place: true, payments: true },
+      include: { place: true, payments: true, user: true },
       orderBy: { dateTime: "desc" },
     });
 
-    logInfo('Paid orders retrieved successfully', {
+    logInfo('Closed orders retrieved successfully', {
       userId: req.user.id,
       email: req.user.email,
       businessId: req.user.businessId,
@@ -109,7 +128,7 @@ export const getPaidOrders = async (req, res) => {
 
     res.status(200).json({ orders });
   } catch (error) {
-    logError('Error in getPaidOrders controller', error, {
+    logError('Error in getClosedOrders controller', error, {
       userId: req.user?.id,
       email: req.user?.email
     });

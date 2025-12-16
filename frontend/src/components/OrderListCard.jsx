@@ -28,13 +28,21 @@ export function OrderListCard({ order, onClick }) {
     >
       <div>
         <div className="font-semibold">{order.tableName}</div>
+        {order.user && 
+          <div className="text-sm text-gray-500">Handled by: {order.user.name} {order.user.surname}</div>
+        }
         <div className="flex items-center text-sm text-gray-500 mt-1">
           <span className="mr-1">⏱</span>
           <span>{timeAgo}</span>
         </div>
       </div>
 
-      <div className="font-semibold">{order.total.toFixed(2)}€</div>
+      <div className="flex flex-col items-end">
+        {order.status &&
+          <span className="text-sm text-gray-500">Status: {order.status}</span>
+        }
+        <span className="font-semibold">{order.total.toFixed(2)}€</span>
+      </div>
     </div>
   );
 }
