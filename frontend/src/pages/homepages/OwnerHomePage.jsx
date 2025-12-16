@@ -22,6 +22,30 @@ function OwnerHomePage({ user, setUser }) {
     const logoutDropdownRef = useRef(null);
     const userProfileButtonRef = useRef(null);
 
+    const [todaysOrdersStats, setTodaysOrdersStats] = useState(null);
+
+    const fetchTodaysOrdersStats = async () => {
+        try {
+            const res = await fetch("/api/orders/todaysOrdersStats", {
+                credentials: "include"
+            });
+
+            const data = await res.json();
+
+            if(!res.ok) {
+                throw new Error(data.error || "Today's orders statistics fetch failed");
+            }
+
+            setTodaysOrdersStats(data.stats);
+        } catch (error) {
+            console.log("Today's orders statistics fetch error:", error.message);
+        }
+    }
+
+    useEffect(() => {
+        fetchTodaysOrdersStats();
+    }, []);
+
     // Open logout dropdown when clicked on user name and surname
     const handleUsernameClick = () => {
         setShowLogout(!showLogout);
@@ -95,7 +119,7 @@ function OwnerHomePage({ user, setUser }) {
 
             <div className="flex space-x-15 mx-4">
                 <div className="w-1/3">
-                    <TodaysOrders />
+                    <TodaysOrders activeCount={todaysOrdersStats?.activeCount} finishedCount={todaysOrdersStats?.finishedCount} />
                 </div>
                 <div className="w-1/3">
                     <UpcomingReservations />

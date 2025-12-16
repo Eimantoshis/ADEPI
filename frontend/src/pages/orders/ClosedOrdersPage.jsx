@@ -29,7 +29,6 @@ function ClosedOrdersPage() {
 
     useEffect(() => {
         if(selectedOrder && selectedOrder.status === "PAID") {
-            console.log("PAID");
             setConfirmAction({
                 type: 'refund',
                 title: 'Refund Order',
@@ -42,7 +41,6 @@ function ClosedOrdersPage() {
             setShowConfirmDialog(true);
         }
         else if(selectedOrder) {
-            console.log("EFFECT");
             setShowNoRefundDialog(true);
         }
     }, [selectedOrder]);

@@ -1,4 +1,4 @@
-export function TodaysOrders() {
+export function TodaysOrders({finishedCount = 0, activeCount = 0}) {
     return (
         <div className="w-full">
             <table className="min-w-full table-auto border-2">
@@ -9,8 +9,8 @@ export function TodaysOrders() {
                 </thead>
                 <tbody>
                     <tr className="border-t-2">
-                        <td className="py-1 px-3 text-sm border-r-2 w-1/2">Finished: 15</td>
-                        <td className="py-1 px-3 text-sm w-1/2">Active: 7</td>
+                        <td className="py-1 px-3 text-sm border-r-2 w-1/2">Finished: {finishedCount}</td>
+                        <td className="py-1 px-3 text-sm w-1/2">Active: {activeCount}</td>
                     </tr>
                 </tbody>
             </table>

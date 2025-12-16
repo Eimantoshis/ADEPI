@@ -199,6 +199,84 @@ export const getOrderById = async (req, res) => {
     }
 };
 
+export const getTodaysOrdersStats = async (req, res) => {
+  try {
+    if (!req.user) {
+      logWarn('Unauthorized getOrders attempt', { 
+        ip: req.ip
+      });
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    let filterByUser = {};
+
+    if(req.user.role === "BUSINESS_ADMIN") {
+      const ownedBusinesses = await prisma.business.findMany({
+        where : { owner: req.user.id },
+        select: { id: true }
+      })
+
+      const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+      filterByUser = {
+        businessId: { in: ownedBusinessesIds }
+      }
+    } else {
+      filterByUser = {
+        business: {
+          users: { some: { id: req.user.id } },
+        }
+      }
+    }
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const todaysOrdersGrouped = await prisma.order.groupBy({
+      by: ["status"],
+      where: {
+        ...filterByUser,
+        dateTime: { gte: todayStart, lte: todayEnd },
+        status: { in: ["IN_PROGRESS", "PAID"] },
+      },
+      _count: { status: true },
+    });
+
+    let stats = {
+      activeCount: 0,
+      finishedCount: 0
+    }
+
+    for(const groupedOrder of todaysOrdersGrouped) {
+      if(groupedOrder.status === "IN_PROGRESS") {
+        stats.activeCount = groupedOrder._count.status;
+      }
+      else if (groupedOrder.status === "PAID") {
+        stats.finishedCount = groupedOrder._count.status;
+      }
+    }
+
+    logInfo("Today's orders statistics retrieved successfully", {
+      userId: req.user.id,
+      email: req.user.email,
+      businessId: req.user.businessId,
+      activeOrderCount: stats.activeCount,
+      finishedOrderCount: stats.finishedCount
+    });
+
+    res.status(200).json({ stats });
+  } catch (error) {
+    logError('Error in getTodaysOrderStats controller', error, {
+      userId: req.user?.id,
+      email: req.user?.email
+    });
+    res.status(500).json({ error: "Internal server error" });
+  }
+}
+
 // POST /api/orders
 // body: { placeId, items[], status?, payment{ paymentType, tip?, total } }
 export const createOrder = async (req, res) => {
