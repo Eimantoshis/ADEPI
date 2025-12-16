@@ -757,7 +757,7 @@ export const resetUserPassword = async (req, res) => {
         const { id } = req.params;
 
         if (!req.user) {
-            logWarn('Unauthorized reserUserPassword attempt', {
+            logWarn('Unauthorized resetUserPassword attempt', {
                 ip: req.ip
             });
             return res.status(401).json({ error: "Unauthorized" });

@@ -1,7 +1,6 @@
-import { PrismaClient } from '../prisma/generated/index.js';
+import prisma from "../db.js";
 import { logInfo, logError, logWarn } from "../lib/logger.js";
 
-const prisma = new PrismaClient();
 
 export const getProducts = async (req, res) => {
     try {
@@ -201,7 +200,7 @@ export const createProduct = async (req, res) => {
         const businessId = req.user.businessId;
 
         if (!businessId) {
-            logWarn('createProduct failed - user has no business', {
+            logWarn('Product creation failed - user has no business', {
                 userId: req.user.id,
                 email: req.user.email
             });

@@ -1,7 +1,6 @@
-import { PrismaClient } from '../prisma/generated/index.js';
+import prisma from "../db.js";
 import { logInfo, logError, logWarn } from "../lib/logger.js";
 
-const prisma = new PrismaClient();
 
 export const getTaxes = async (req, res) => {
     try {
@@ -31,7 +30,7 @@ export const getTaxes = async (req, res) => {
             const businessId = req.user.businessId;
 
             if (!businessId) {
-                logWarn('getTaxes failed - user has no business', {
+                logWarn('Taxes fetch failed - user has no business', {
                     userId: req.user.id,
                     email: req.user.email,
                     userRole: req.user.role
@@ -221,7 +220,7 @@ export const createTax = async (req, res) => {
         }
         
         if (!hasAccess) {
-            logWarn('Forbidden createTax attempt - insufficient permissions', {
+            logWarn('Forbidden tax creation attempt - insufficient permissions', {
                 userId: req.user.id,
                 email: req.user.email,
                 userRole: req.user.role,
@@ -239,7 +238,7 @@ export const createTax = async (req, res) => {
                     effectiveFrom: new Date(effectiveFrom),
                     effectiveTo: effectiveTo !== null ? new Date(effectiveTo) : null,
                     country,
-                    region: (region !== null || region !== "") ? region : null,
+                    region: region || null,
                     businessId: targetBusinessId
                 }
             });
@@ -254,7 +253,7 @@ export const createTax = async (req, res) => {
             taxValue: createdTax.value,
             businessId: targetBusinessId,
             country: createdTax.country,
-            region: createdTax.region
+            region: createdTax.region || 'N/A'
         });
 
         res.status(201).json({ tax: createdTax });

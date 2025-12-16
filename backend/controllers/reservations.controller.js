@@ -17,7 +17,7 @@ export async function createReservation(req, res) {
         const businessId = req.user.businessId;
         
         if (!businessId) {
-            logWarn('createReservation failed - user has no business', {
+            logWarn('Reservation creation failed - user has no business', {
                 userId: req.user.id,
                 email: req.user.email
             });
@@ -111,7 +111,7 @@ export async function getReservationsByPeriod(req, res) {
 
         const businessId = req.user.businessId;
         if (!businessId) {
-            logWarn('getReservationsByPeriod failed - user has no business', {
+            logWarn('Reservation fetch by period failed - user has no business', {
                 userId: req.user.id,
                 email: req.user.email
             });
@@ -122,7 +122,7 @@ export async function getReservationsByPeriod(req, res) {
         const { fromDate, toDate } = req.query;
 
         if (!fromDate || !toDate) {
-            logWarn('getReservationsByPeriod failed - missing date parameters', {
+            logWarn('Reservation fetch by period failed - missing date parameters', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessId,
@@ -404,8 +404,8 @@ export async function deleteReservation(req, res) {
             reservationName: reservation.name,
             startTime: reservation.startTime,
             endTime: reservation.endTime,
-            placeCount: reservation.places.length,
-            productCount: reservation.products.length
+            placeCount: reservation.places?.length || 0,
+            productCount: reservation.products?.length || 0
         });
 
         res.status(200).json({ message: "Reservation deleted successfully" });

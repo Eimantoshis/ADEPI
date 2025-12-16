@@ -1,7 +1,6 @@
-import { PrismaClient } from '../prisma/generated/index.js';
+import prisma from "../db.js";
 import { logInfo, logError, logWarn } from "../lib/logger.js";
 
-const prisma = new PrismaClient();
 
 const roleHierarchy = {
     'SUPER_ADMIN': 4,
@@ -22,7 +21,7 @@ export const createBusiness = async (req, res) => {
         } = req.body;
 
         if (!req.user) {
-            logWarn('Unauthorized business creation attempt', { 
+            logWarn('Unauthorized createBusiness attempt', { 
                 ip: req.ip 
             });
             return res.status(401).json({ error: "Unauthorized" });
@@ -313,7 +312,7 @@ export const getBusinessById = async (req, res) => {
             email: req.user.email,
             businessId: id,
             businessName: business.name,
-            userCount: business.users.length
+            userCount: business.users?.length || 0
         });
 
         res.status(200).json({ 

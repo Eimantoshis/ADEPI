@@ -1,7 +1,6 @@
-import { PrismaClient } from '../prisma/generated/index.js';
+import prisma from "../db.js";
 import { logInfo, logError, logWarn } from "../lib/logger.js";
 
-const prisma = new PrismaClient();
 
 
 async function findNextFreePlaceId(businessId) {
@@ -201,7 +200,6 @@ export const createOrder = async (req, res) => {
       logWarn('Order creation failed - user has no business', {
         userId: req.user.id,
         email: req.user.email,
-        businessId,
       });
       return res.status(400).json({ error: "User is not assigned to any business" });
     }
