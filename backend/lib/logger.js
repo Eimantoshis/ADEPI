@@ -52,7 +52,7 @@ const transports = [
     maxFiles: 5,
   }),
   
-  // Write all logs with level 'warn' and below to combined.log
+  // Write all logs to combined.log (with errors too)
   new winston.transports.File({
     filename: path.join(__dirname, '../logs/combined.log'),
     maxsize: 5242880, // 5MB
