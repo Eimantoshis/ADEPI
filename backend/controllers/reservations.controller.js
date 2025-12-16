@@ -184,7 +184,7 @@ export async function getAllReservations(req, res) {
 
         const businessId = req.user.businessId;
         if (!businessId) {
-            logWarn('getAllReservations failed - user has no business', {
+            logWarn('All reservations fetch failed - user has no business', {
                 userId: req.user.id,
                 email: req.user.email
             });
@@ -233,7 +233,7 @@ export async function updateReservation(req, res) {
 
         const businessId = req.user.businessId;
         if (!businessId) {
-            logWarn('updateReservation failed - user has no business', {
+            logWarn('Reservatinos update failed - user has no business', {
                 userId: req.user.id,
                 email: req.user.email,
                 reservationId: id
@@ -281,7 +281,7 @@ export async function updateReservation(req, res) {
         }
 
         if (existingReservation.businessId !== businessId) {
-            logWarn('Forbidden updateReservation attempt - different business', {
+            logWarn('Forbidden reservation update attempt - different business', {
                 userId: req.user.id,
                 email: req.user.email,
                 userBusinessId: businessId,
@@ -355,7 +355,7 @@ export async function deleteReservation(req, res) {
         const businessId = req.user.businessId;
 
         if (!businessId) {
-            logWarn('deleteReservation failed - user has no business', {
+            logWarn('Reservation deletion failed - user has no business', {
                 userId: req.user.id,
                 email: req.user.email,
                 reservationId: id
@@ -382,7 +382,7 @@ export async function deleteReservation(req, res) {
         }
 
         if (reservation.businessId !== businessId) {
-            logWarn('Forbidden deleteReservation attempt - different business', {
+            logWarn('Forbidden reservation deletion attempt - different business', {
                 userId: req.user.id,
                 email: req.user.email,
                 userBusinessId: businessId,
