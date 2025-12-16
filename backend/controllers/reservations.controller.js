@@ -1,15 +1,29 @@
 import prisma from "../db.js";
+import { logInfo, logError, logWarn } from "../lib/logger.js";
 
 /**
  * POST /reservations
  * Create a reservation
  */
 export async function createReservation(req, res) {
-    const businessId = req.user?.businessId;
-    if (!businessId) {
-        return res.status(401).json({ error: "Unauthorized: no business context" });
-    }
     try {
+        if (!req.user) {
+            logWarn('Unauthorized createReservation attempt', {
+                ip: req.ip
+            });
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+    
+        const businessId = req.user.businessId;
+        
+        if (!businessId) {
+            logWarn('Reservation creation failed - user has no business', {
+                userId: req.user.id,
+                email: req.user.email
+            });
+            return res.status(401).json({ error: "Unauthorized: no business context" });
+        }
+
         const {
             name,
             phoneNumber,
@@ -21,6 +35,19 @@ export async function createReservation(req, res) {
             places,
             products
         } = req.body;
+
+        if (!name || !phoneNumber || !startTime || !endTime) {
+            logWarn('Reservation creation failed - missing required fields', {
+                userId: req.user.id,
+                email: req.user.email,
+                businessId,
+                hasName: !!name,
+                hasPhoneNumber: !!phoneNumber,
+                hasStartTime: !!startTime,
+                hasEndTime: !!endTime
+            });
+            return res.status(400).json({ error: "Name, phone number, start time, and end time are required" });
+        }
 
         const reservation = await prisma.reservation.create({
             data: {
@@ -43,9 +70,27 @@ export async function createReservation(req, res) {
             }
         });
 
+        logInfo('Reservation created successfully', {
+            userId: req.user.id,
+            email: req.user.email,
+            businessId,
+            reservationId: reservation.id,
+            reservationName: reservation.name,
+            startTime: reservation.startTime,
+            endTime: reservation.endTime,
+            numberOfPeople: reservation.numberOfPeople,
+            placeCount: places?.length || 0,
+            productCount: products?.length || 0
+        });
+
+
         res.status(201).json({ reservation });
     } catch (error) {
-        console.error("Error in createReservation controller:", error);
+        logError('Error in createReservation controller', error, {
+            userId: req.user?.id,
+            email: req.user?.email,
+            businessId: req.user?.businessId
+        });
         res.status(500).json({ error: "Internal server error" });
     }
 }
@@ -56,14 +101,34 @@ export async function createReservation(req, res) {
  * GET /reservations/by-period?fromDate=...&toDate=...
  */
 export async function getReservationsByPeriod(req, res) {
-    const businessId = req.user?.businessId;
-    if (!businessId) {
-        return res.status(401).json({ error: "Unauthorized: no business context" });
-    }
     try {
+        if (!req.user) {
+            logWarn('Unauthorized getReservationsByPeriod attempt', {
+                ip: req.ip
+            });
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        const businessId = req.user.businessId;
+        if (!businessId) {
+            logWarn('Reservation fetch by period failed - user has no business', {
+                userId: req.user.id,
+                email: req.user.email
+            });
+
+            return res.status(401).json({ error: "Unauthorized: no business context" });
+        }
+
         const { fromDate, toDate } = req.query;
 
         if (!fromDate || !toDate) {
+            logWarn('Reservation fetch by period failed - missing date parameters', {
+                userId: req.user.id,
+                email: req.user.email,
+                businessId,
+                hasFromDate: !!fromDate,
+                hasToDate: !!toDate
+            });
             return res.status(400).json({ error: "Missing query params" });
         }
 
@@ -84,20 +149,47 @@ export async function getReservationsByPeriod(req, res) {
             orderBy: { startTime: 'asc' }
         });
 
+        logInfo('Reservations retrieved by period', {
+            userId: req.user.id,
+            email: req.user.email,
+            businessId,
+            fromDate,
+            toDate,
+            reservationCount: reservations.length
+        });
+
+
         res.status(200).json({ reservations });
 
     } catch (error) {
-        console.error("Error in getReservationsByPeriod controller:", error);
+        logError('Error in getReservationsByPeriod controller', error, {
+            userId: req.user?.id,
+            email: req.user?.email,
+            businessId: req.user?.businessId,
+            fromDate: req.query?.fromDate,
+            toDate: req.query?.toDate
+        });
         res.status(500).json({ error: "Internal server error" });
     }
 }
 
 export async function getAllReservations(req, res) {
-    const businessId = req.user?.businessId;
-    if (!businessId) {
-        return res.status(401).json({ error: "Unauthorized: no business context" });
-    }
     try {
+        if (!req.user) {
+            logWarn('Unauthorized getAllReservations attempt', {
+                ip: req.ip
+            });
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        const businessId = req.user.businessId;
+        if (!businessId) {
+            logWarn('getAllReservations failed - user has no business', {
+                userId: req.user.id,
+                email: req.user.email
+            });
+            return res.status(401).json({ error: "Unauthorized: no business context" });
+        }
         const reservations = await prisma.reservation.findMany({
             where: { businessId },
             include: {
@@ -107,21 +199,47 @@ export async function getAllReservations(req, res) {
             orderBy: { startTime: "asc" }
         });
 
+        logInfo('All reservations retrieved', {
+            userId: req.user.id,
+            email: req.user.email,
+            businessId,
+            reservationCount: reservations.length
+        });
+
+
         res.status(200).json({ reservations });
     } catch (error) {
-        console.error("Error in getAllReservations controller:", error);
+        logError('Error in getAllReservations controller', error, {
+            userId: req.user?.id,
+            email: req.user?.email,
+            businessId: req.user?.businessId
+        });
         res.status(500).json({ error: "Internal server error" });
     }
 }
 
 // PUT 
 export async function updateReservation(req, res) {
-    const businessId = req.user?.businessId;
-    if (!businessId) {
-        return res.status(401).json({ error: "Unauthorized: no business context" });
-    }
     try {
         const { id } = req.params;
+
+        if (!req.user) {
+            logWarn('Unauthorized updateReservation attempt', {
+                reservationId: id,
+                ip: req.ip
+            });
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        const businessId = req.user.businessId;
+        if (!businessId) {
+            logWarn('updateReservation failed - user has no business', {
+                userId: req.user.id,
+                email: req.user.email,
+                reservationId: id
+            });
+            return res.status(401).json({ error: "Unauthorized: no business context" });
+        }
         const {
             name,
             phoneNumber,
@@ -133,6 +251,45 @@ export async function updateReservation(req, res) {
             places,
             products
         } = req.body;
+
+        if (!name || !phoneNumber || !startTime || !endTime) {
+            logWarn('Reservation update failed - missing required fields', {
+                userId: req.user.id,
+                email: req.user.email,
+                businessId,
+                reservationId: id,
+                hasName: !!name,
+                hasPhoneNumber: !!phoneNumber,
+                hasStartTime: !!startTime,
+                hasEndTime: !!endTime
+            });
+            return res.status(400).json({ error: "Name, phone number, start time, and end time are required" });
+        }
+
+        const existingReservation = await prisma.reservation.findUnique({
+            where: { id }
+        });
+
+        if (!existingReservation) {
+            logWarn('Reservation not found for update', {
+                userId: req.user.id,
+                email: req.user.email,
+                businessId,
+                reservationId: id
+            });
+            return res.status(404).json({ error: "Reservation not found" });
+        }
+
+        if (existingReservation.businessId !== businessId) {
+            logWarn('Forbidden updateReservation attempt - different business', {
+                userId: req.user.id,
+                email: req.user.email,
+                userBusinessId: businessId,
+                reservationBusinessId: existingReservation.businessId,
+                reservationId: id
+            });
+            return res.status(403).json({ error: "Forbidden: Cannot update reservation from another business" });
+        }
 
         const updated = await prisma.reservation.update({
             where: { id },
@@ -158,9 +315,107 @@ export async function updateReservation(req, res) {
             }
         });
 
+        logInfo('Reservation updated successfully', {
+            userId: req.user.id,
+            email: req.user.email,
+            businessId,
+            reservationId: updated.id,
+            reservationName: updated.name,
+            startTime: updated.startTime,
+            endTime: updated.endTime,
+            numberOfPeople: updated.numberOfPeople,
+            placeCount: places?.length || 0,
+            productCount: products?.length || 0
+        });
+
         res.status(200).json({ reservation: updated });
     } catch (error) {
-        console.error("Error in updateReservation controller:", error);
+        logError('Error in updateReservation controller', error, {
+            userId: req.user?.id,
+            email: req.user?.email,
+            businessId: req.user?.businessId,
+            reservationId: req.params?.id
+        });
+        res.status(500).json({ error: "Internal server error" });
+    }
+}
+
+export async function deleteReservation(req, res) {
+    try {
+        const { id } = req.params;
+
+        if (!req.user) {
+            logWarn('Unauthorized deleteReservation attempt', {
+                reservationId: id,
+                ip: req.ip
+            });
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        const businessId = req.user.businessId;
+
+        if (!businessId) {
+            logWarn('deleteReservation failed - user has no business', {
+                userId: req.user.id,
+                email: req.user.email,
+                reservationId: id
+            });
+            return res.status(400).json({ error: "User is not assigned to any business" });
+        }
+
+        const reservation = await prisma.reservation.findUnique({
+            where: { id },
+            include: {
+                places: true,
+                products: true
+            }
+        });
+
+        if (!reservation) {
+            logWarn('Reservation not found for deletion', {
+                userId: req.user.id,
+                email: req.user.email,
+                businessId,
+                reservationId: id
+            });
+            return res.status(404).json({ error: "Reservation not found" });
+        }
+
+        if (reservation.businessId !== businessId) {
+            logWarn('Forbidden deleteReservation attempt - different business', {
+                userId: req.user.id,
+                email: req.user.email,
+                userBusinessId: businessId,
+                reservationBusinessId: reservation.businessId,
+                reservationId: id
+            });
+            return res.status(403).json({ error: "Forbidden: Cannot delete reservation from another business" });
+        }
+
+        await prisma.reservation.delete({
+            where: { id }
+        });
+
+        logInfo('Reservation deleted successfully', {
+            userId: req.user.id,
+            email: req.user.email,
+            businessId,
+            reservationId: id,
+            reservationName: reservation.name,
+            startTime: reservation.startTime,
+            endTime: reservation.endTime,
+            placeCount: reservation.places?.length || 0,
+            productCount: reservation.products?.length || 0
+        });
+
+        res.status(200).json({ message: "Reservation deleted successfully" });
+    } catch (error) {
+        logError('Error in deleteReservation controller', error, {
+            userId: req.user?.id,
+            email: req.user?.email,
+            businessId: req.user?.businessId,
+            reservationId: req.params?.id
+        });
         res.status(500).json({ error: "Internal server error" });
     }
 }
