@@ -23,6 +23,7 @@ function OwnerHomePage({ user, setUser }) {
     const userProfileButtonRef = useRef(null);
 
     const [todaysOrdersStats, setTodaysOrdersStats] = useState(null);
+    const [upcomingReservationsCount, setUpcomingReservationsCount] = useState(null);
 
     const fetchTodaysOrdersStats = async () => {
         try {
@@ -42,8 +43,27 @@ function OwnerHomePage({ user, setUser }) {
         }
     }
 
+    const fetchUpcomingReservationsCount = async () => {
+        try {
+            const res = await fetch("/api/reservations/upcoming", {
+                credentials: "include"
+            });
+
+            const data = await res.json();
+
+            if(!res.ok) {
+                throw new Error(data.error || "Upcoming reservations count fetch failed");
+            }
+
+            setUpcomingReservationsCount(data.count);
+        } catch (error) {
+            console.log("Upcoming reservations count fetch error:", error.message);
+        }
+    }
+
     useEffect(() => {
         fetchTodaysOrdersStats();
+        fetchUpcomingReservationsCount();
     }, []);
 
     // Open logout dropdown when clicked on user name and surname
@@ -122,7 +142,7 @@ function OwnerHomePage({ user, setUser }) {
                     <TodaysOrders activeCount={todaysOrdersStats?.activeCount} finishedCount={todaysOrdersStats?.finishedCount} />
                 </div>
                 <div className="w-1/3">
-                    <UpcomingReservations />
+                    <UpcomingReservations reservationCount={upcomingReservationsCount ?? 0}/>
                 </div>
                 <div className="w-1/3">
                     <TodaysSales />

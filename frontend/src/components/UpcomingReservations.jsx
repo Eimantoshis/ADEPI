@@ -1,4 +1,4 @@
-export function UpcomingReservations() {
+export function UpcomingReservations({reservationCount = 0}) {
     return (
         <div className="w-full">
             <table className="min-w-full table-auto border-2">
@@ -9,7 +9,7 @@ export function UpcomingReservations() {
                 </thead>
                 <tbody>
                     <tr className="border-t-2">
-                        <td className="py-1 px-3 text-sm text-center">15</td>
+                        <td className="py-1 px-3 text-sm text-center">{reservationCount}</td>
                     </tr>
                 </tbody>
             </table>

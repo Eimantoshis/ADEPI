@@ -199,6 +199,7 @@ export const getOrderById = async (req, res) => {
     }
 };
 
+// GET /api/orders/todaysOrdersStats
 export const getTodaysOrdersStats = async (req, res) => {
   try {
     if (!req.user) {

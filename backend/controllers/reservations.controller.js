@@ -218,6 +218,61 @@ export async function getAllReservations(req, res) {
     }
 }
 
+// GET /api/reservations/upcoming
+export async function getUpcomingReservationsCount(req, res) {
+  try {
+    if (!req.user) {
+      logWarn('Unauthorized getUpcomingReservationsCount attempt', { 
+        ip: req.ip
+      });
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    let filterByUser = {};
+
+    if(req.user.role === "BUSINESS_ADMIN") {
+      const ownedBusinesses = await prisma.business.findMany({
+        where : { owner: req.user.id },
+        select: { id: true }
+      })
+
+      const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+      filterByUser = {
+        businessId: { in: ownedBusinessesIds }
+      }
+    } else {
+      filterByUser = {
+        businessId: req.user.businessId,
+      }
+    }
+
+    const currentTime = new Date();
+
+    const count = await prisma.reservation.count({
+      where: {
+        ...filterByUser,
+        startTime: { gt: currentTime },
+      },
+    });
+
+    logInfo("Upcoming reservations count retrieved successfully", {
+      userId: req.user.id,
+      email: req.user.email,
+      businessId: req.user.businessId,
+      upcomingReservationsCount: count
+    });
+
+    res.status(200).json({ count });
+  } catch (error) {
+    logError('Error in getUpcomingReservationsCount controller', error, {
+      userId: req.user?.id,
+      email: req.user?.email
+    });
+    res.status(500).json({ error: "Internal server error" });
+  }
+}
+
 // PUT 
 export async function updateReservation(req, res) {
     try {
