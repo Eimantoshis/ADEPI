@@ -91,9 +91,10 @@ function App() {
             <Route path="/orders/closed" element={<ClosedOrdersPage />} />
 
             <Route path="/reservations" element={<ReservationsPage />} />
-          </>
-        )}
 
+            
+          </>
+        )}              
 
         {/* OWNER ROUTES */}
         {user?.role === "BUSINESS_ADMIN" && (
