@@ -8,6 +8,7 @@ import {
     deleteBusiness,
     getBusinessUsers,
     transferBusinessOwnership,
+    getBusinessPlaces,
     getStaffMonthlyTips
 } from "../controllers/business.controller.js";
 
@@ -29,5 +30,6 @@ router.put("/:id", updateBusiness);
 router.delete("/:id", deleteBusiness);
 router.get("/:id/users", getBusinessUsers);
 router.post("/:id/transfer", transferBusinessOwnership);
+router.get("/:businessId/places", getBusinessPlaces);
 
 export default router;

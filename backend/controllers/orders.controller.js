@@ -1,6 +1,6 @@
-import { PrismaClient } from '../prisma/generated/index.js';
+import prisma from "../db.js";
+import { logInfo, logError, logWarn } from "../lib/logger.js";
 
-const prisma = new PrismaClient();
 
 
 async function findNextFreePlaceId(businessId) {
@@ -34,6 +34,14 @@ export const getOrders = async (req, res) => {
   try {
     const { status } = req.query;
 
+    if (!req.user) {
+      logWarn('Unauthorized getOrders attempt', { 
+        ip: req.ip,
+        queryStatus: status
+      });
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
     const where = {
       business: {
         users: { some: { id: req.user.id } },
@@ -50,9 +58,80 @@ export const getOrders = async (req, res) => {
       orderBy: { dateTime: "desc" },
     });
 
+    logInfo('Orders retrieved successfully', {
+      userId: req.user.id,
+      email: req.user.email,
+      businessId: req.user.businessId,
+      status: status || 'all',
+      orderCount: orders.length
+    });
+
     res.status(200).json({ orders });
   } catch (error) {
-    console.log("Error in getOrders controller", error.message);
+    logError('Error in getOrders controller', error, {
+      userId: req.user?.id,
+      email: req.user?.email,
+      queryStatus: req.query?.status
+    });
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+// GET /api/orders/closed
+export const getClosedOrders = async (req, res) => {
+  try {
+    if (!req.user) {
+      logWarn('Unauthorized getClosedOrders attempt', { 
+        ip: req.ip
+      });
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    let filterByUser = {};
+
+    if(req.user.role === "BUSINESS_ADMIN") {
+      const ownedBusinesses = await prisma.business.findMany({
+        where : { owner: req.user.id },
+        select: { id: true }
+      })
+
+      const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+      filterByUser = {
+        businessId: { in: ownedBusinessesIds }
+      }
+    } else {
+      filterByUser = {
+        business: {
+          users: { some: { id: req.user.id } },
+        }
+      }
+    }
+
+    const where = {
+      ...filterByUser,
+      status: { in: ["PAID", "CANCELLED", "REFUNDED"] }
+    };
+
+    const orders = await prisma.order.findMany({
+      where,
+      include: { place: true, payments: true, user: true },
+      orderBy: { dateTime: "desc" },
+    });
+
+    logInfo('Closed orders retrieved successfully', {
+      userId: req.user.id,
+      email: req.user.email,
+      businessId: req.user.businessId,
+      orderCount: orders.length
+    });
+
+    res.status(200).json({ orders });
+  } catch (error) {
+    logError('Error in getClosedOrders controller', error, {
+      userId: req.user?.id,
+      email: req.user?.email
+    });
     res.status(500).json({ error: "Internal server error" });
   }
 };
@@ -61,6 +140,14 @@ export const getOrders = async (req, res) => {
 export const getOrderById = async (req, res) => {
     try {
         const { orderId } = req.params;
+
+        if (!req.user) {
+          logWarn('Unauthorized getOrderById attempt', { 
+            orderId,
+            ip: req.ip
+          });
+          return res.status(401).json({ error: "Unauthorized" });
+        }
 
         const order = await prisma.order.findFirst({
             where: {
@@ -84,15 +171,179 @@ export const getOrderById = async (req, res) => {
         });
 
         if (!order) {
+            logWarn('Order not found', {
+              userId: req.user.id,
+              email: req.user.email,
+              orderId
+            });
             return res.status(404).json({ error: "Order not found" });
         }
 
+        logInfo('Order retrieved successfully', {
+          userId: req.user.id,
+          email: req.user.email,
+          orderId,
+          orderStatus: order.status,
+          itemCount: order.items?.length || 0,
+          totalPrice: order.price
+        });
+
         res.status(200).json({ order });
     } catch (error) {
-        console.log("Error in getOrderById controller", error.message);
+        logError('Error in getOrderById controller', error, {
+            userId: req.user?.id,
+            email: req.user?.email,
+            orderId: req.params?.orderId
+        });
         res.status(500).json({ error: "Internal server error" });
     }
 };
+
+// GET /api/orders/todaysOrdersStats
+export const getTodaysOrdersStats = async (req, res) => {
+  try {
+    if (!req.user) {
+      logWarn('Unauthorized getTodaysOrdersStats attempt', { 
+        ip: req.ip
+      });
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    let filterByUser = {};
+
+    if(req.user.role === "BUSINESS_ADMIN") {
+      const ownedBusinesses = await prisma.business.findMany({
+        where : { owner: req.user.id },
+        select: { id: true }
+      })
+
+      const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+      filterByUser = {
+        businessId: { in: ownedBusinessesIds }
+      }
+    } else {
+      filterByUser = {
+        business: {
+          users: { some: { id: req.user.id } },
+        }
+      }
+    }
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const todaysOrdersGrouped = await prisma.order.groupBy({
+      by: ["status"],
+      where: {
+        ...filterByUser,
+        dateTime: { gte: todayStart, lte: todayEnd },
+        status: { in: ["IN_PROGRESS", "PAID"] },
+      },
+      _count: { status: true },
+    });
+
+    let stats = {
+      activeCount: 0,
+      finishedCount: 0
+    }
+
+    for(const groupedOrder of todaysOrdersGrouped) {
+      if(groupedOrder.status === "IN_PROGRESS") {
+        stats.activeCount = groupedOrder._count.status;
+      }
+      else if (groupedOrder.status === "PAID") {
+        stats.finishedCount = groupedOrder._count.status;
+      }
+    }
+
+    logInfo("Today's orders statistics retrieved successfully", {
+      userId: req.user.id,
+      email: req.user.email,
+      businessId: req.user.businessId,
+      activeOrderCount: stats.activeCount,
+      finishedOrderCount: stats.finishedCount
+    });
+
+    res.status(200).json({ stats });
+  } catch (error) {
+    logError('Error in getTodaysOrderStats controller', error, {
+      userId: req.user?.id,
+      email: req.user?.email
+    });
+    res.status(500).json({ error: "Internal server error" });
+  }
+}
+
+// GET /api/orders/todaysSales
+export const getTodaysSales = async (req, res) => {
+  try {
+    if (!req.user) {
+      logWarn('Unauthorized getTodaysSales attempt', { 
+        ip: req.ip
+      });
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    let filterByUser = {};
+
+    if(req.user.role === "BUSINESS_ADMIN") {
+      const ownedBusinesses = await prisma.business.findMany({
+        where : { owner: req.user.id },
+        select: { id: true }
+      })
+
+      const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+      filterByUser = {
+        businessId: { in: ownedBusinessesIds }
+      }
+    } else {
+      filterByUser = {
+        business: {
+          users: { some: { id: req.user.id } },
+        }
+      }
+    }
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const salesResult = await prisma.orderPayment.aggregate({
+      _sum: { paymentSum: true },
+      where: {
+        order: {
+          ...filterByUser,
+          dateTime: { gte: todayStart, lte: todayEnd },
+          status: "PAID",
+        }
+      },
+    });
+
+    const sales = Number(salesResult._sum.paymentSum).toFixed(2) || 0;
+
+    logInfo("Today's sales retrieved successfully", {
+      userId: req.user.id,
+      email: req.user.email,
+      businessId: req.user.businessId,
+      todaysSales: sales
+    });
+
+    res.status(200).json({ sales });
+  } catch (error) {
+    logError('Error in getTodaysSales controller', error, {
+      userId: req.user?.id,
+      email: req.user?.email
+    });
+    res.status(500).json({ error: "Internal server error" });
+  }
+}
 
 // POST /api/orders
 // body: { placeId, items[], status?, payment{ paymentType, tip?, total } }
@@ -100,18 +351,48 @@ export const createOrder = async (req, res) => {
   try {
     const { placeId, items, status, payment } = req.body;
 
+    if (!req.user) {
+      logWarn('Unauthorized createOrder attempt', { 
+        ip: req.ip
+      });
+      return res.status(401).json({ error: "Unauthorized" });
+    }
 
     const userId = req.user.id;
     const businessId = req.user.businessId;
 
-    if (!placeId) {
-      placeId = await findNextFreePlaceId(businessId);
-      if (!placeId) {
-        return res
-          .status(400)
-          .json({ error: "No place configured for this business" });
-      }
+    if (!businessId) {
+      logWarn('Order creation failed - user has no business', {
+        userId: req.user.id,
+        email: req.user.email,
+      });
+      return res.status(400).json({ error: "User is not assigned to any business" });
     }
+
+    if (!items || !Array.isArray(items) || items.length === 0) {
+      logWarn('Order creation failed - no items provided', {
+        userId: req.user.id,
+        email: req.user.email,
+        businessId
+      });
+      return res.status(400).json({ error: "Order must contain at least one item" });
+    }
+
+    let assignedPlaceId = placeId;
+
+    if (!assignedPlaceId) {
+      assignedPlaceId = await findNextFreePlaceId(businessId);
+      if (!assignedPlaceId) {
+        return res.status(400).json({ error: "No place configured for this business" });
+      }
+      logInfo('Auto-assigned free place for order', {
+        userId: req.user.id,
+        email: req.user.email,
+        businessId,
+        placeId: assignedPlaceId
+      });
+    }
+    
 
     const total = items.reduce(
       (sum, i) => sum + Number(i.price) * (i.amount ?? 1),
@@ -162,9 +443,27 @@ export const createOrder = async (req, res) => {
       },
     });
 
+    logInfo('Order created successfully', {
+      userId: req.user.id,
+      email: req.user.email,
+      businessId,
+      orderId: order.id,
+      placeId: order.placeId,
+      status: order.status,
+      itemCount: items.length,
+      totalPrice: total,
+      hasPayment: !!payment,
+      paymentType: payment?.paymentType,
+      tip: payment?.tip || 0
+    });
+
     res.status(201).json({ order });
   } catch (error) {
-    console.log("Error in createOrder controller", error.message);
+    logError('Error in createOrder controller', error, {
+      userId: req.user?.id,
+      email: req.user?.email,
+      businessId: req.user?.businessId
+    });
     res.status(500).json({ error: "Internal server error" });
   }
 };
@@ -174,6 +473,14 @@ export const createOrder = async (req, res) => {
 export const updateOrder = async (req, res) => {
   try {
     const { orderId } = req.params;
+
+    if (!req.user) {
+      logWarn('Unauthorized updateOrder attempt', { 
+        orderId,
+        ip: req.ip
+      });
+      return res.status(401).json({ error: "Unauthorized" });
+    }
 
     const existing = await prisma.order.findFirst({
       where: {
@@ -185,6 +492,11 @@ export const updateOrder = async (req, res) => {
     });
 
     if (!existing) {
+      logWarn('Order not found for update', {
+        userId: req.user.id,
+        email: req.user.email,
+        orderId
+      });
       return res.status(404).json({ error: "Order not found" });
     }
 
@@ -198,6 +510,14 @@ export const updateOrder = async (req, res) => {
         where: { id: orderId },
         data: { status: "CANCELLED" },
       });
+
+      logInfo('Order cancelled', {
+        userId: req.user.id,
+        email: req.user.email,
+        orderId,
+        previousStatus: existing.status
+      });
+
       return res.status(200).json({ order: cancelled });
     }
 
@@ -262,16 +582,100 @@ export const updateOrder = async (req, res) => {
       return order;
     });
 
+    logInfo('Order updated successfully', {
+      userId: req.user.id,
+      email: req.user.email,
+      orderId,
+      previousStatus: existing.status,
+      newStatus: updated.status,
+      itemCount: items.length,
+      totalPrice: total,
+      hasPayment: !!payment,
+      paymentType: payment?.paymentType,
+      tip: payment?.tip || 0
+    });
+
     res.status(200).json({ order: updated });
   } catch (error) {
-    console.log("Error in updateOrder controller", error.message);
+    logError('Error in updateOrder controller', error, {
+      userId: req.user?.id,
+      email: req.user?.email,
+      orderId: req.params?.orderId
+    });
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+// PUT /api/orders/closed/:orderId
+export const refundOrder = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+
+    if (!req.user) {
+      logWarn('Unauthorized refundOrder attempt', { 
+        orderId,
+        ip: req.ip
+      });
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    const existing = await prisma.order.findFirst({
+      where: {
+        id: orderId,
+        business: {
+          users: { some: { id: req.user.id } },
+        },
+      },
+    });
+
+    if (!existing) {
+      logWarn('Order not found for refund', {
+        userId: req.user.id,
+        email: req.user.email,
+        orderId
+      });
+      return res.status(404).json({ error: "Order not found" });
+    }
+
+    const refunded = await prisma.order.update({
+      where: { id: orderId },
+      data: { status: "REFUNDED" },
+    });
+
+    logInfo('Order refunded', {
+      userId: req.user.id,
+      email: req.user.email,
+      orderId,
+      previousStatus: existing.status,
+      orderPrice: existing.price
+    });
+
+    return res.status(200).json({ order: refunded });
+  } catch (error) {
+    logError('Error in refundOrder controller', error, {
+      userId: req.user?.id,
+      email: req.user?.email,
+      orderId: req.params?.orderId
+    });
     res.status(500).json({ error: "Internal server error" });
   }
 };
 
 export const getMyMonthlyTips = async (req, res) => {
   try {
+    if (!req.user) {
+      logWarn('Unauthorized getMyMonthlyTips attempt', { 
+        ip: req.ip
+      });
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
     if (req.user.role !== "WORKER") {
+      logWarn('Forbidden getMyMonthlyTips attempt - not a worker', {
+        userId: req.user.id,
+        email: req.user.email,
+        role: req.user.role
+      });
       return res.status(403).json({ error: "Forbidden" });
     }
 
@@ -296,11 +700,24 @@ export const getMyMonthlyTips = async (req, res) => {
       },
     });
 
+    const totalTips = result._sum.tip ? Number(result._sum.tip) : 0;
+
+    logInfo('Worker monthly tips retrieved', {
+      userId: req.user.id,
+      email: req.user.email,
+      businessId: req.user.businessId,
+      month: startOfMonth.toISOString().slice(0, 7),
+      totalTips
+    });
+
     res.status(200).json({
-      totalTips: result._sum.tip ? Number(result._sum.tip) : 0,
+      totalTips,
     });
   } catch (error) {
-    console.log("Error in getMyMonthlyTips:", error.message);
+    logError('Error in getMyMonthlyTips', error, {
+      userId: req.user?.id,
+      email: req.user?.email
+    });
     res.status(500).json({ error: "Internal server error" });
   }
 };

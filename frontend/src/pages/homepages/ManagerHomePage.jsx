@@ -18,6 +18,70 @@ function ManagerHomePage({ user, setUser }) {
     const userProfileButtonRef = useRef(null);
     const navigate = useNavigate();
 
+    const [todaysOrdersStats, setTodaysOrdersStats] = useState(null);
+    const [upcomingReservationsCount, setUpcomingReservationsCount] = useState(null);
+    const [todaysSales, setTodaysSales] = useState(null);
+
+    const fetchTodaysOrdersStats = async () => {
+        try {
+            const res = await fetch("/api/orders/todaysOrdersStats", {
+                credentials: "include"
+            });
+
+            const data = await res.json();
+
+            if(!res.ok) {
+                throw new Error(data.error || "Today's orders statistics fetch failed");
+            }
+
+            setTodaysOrdersStats(data.stats);
+        } catch (error) {
+            console.log("Today's orders statistics fetch error:", error.message);
+        }
+    }
+
+    const fetchUpcomingReservationsCount = async () => {
+        try {
+            const res = await fetch("/api/reservations/upcoming", {
+                credentials: "include"
+            });
+
+            const data = await res.json();
+
+            if(!res.ok) {
+                throw new Error(data.error || "Upcoming reservations count fetch failed");
+            }
+
+            setUpcomingReservationsCount(data.count);
+        } catch (error) {
+            console.log("Upcoming reservations count fetch error:", error.message);
+        }
+    }
+
+    const fetchTodaysSales = async () => {
+        try {
+            const res = await fetch("/api/orders/todaysSales", {
+                credentials: "include"
+            });
+
+            const data = await res.json();
+
+            if(!res.ok) {
+                throw new Error(data.error || "Today's sales fetch failed");
+            }
+
+            setTodaysSales(data.sales);
+        } catch (error) {
+            console.log("Today's sales fetch error:", error.message);
+        }
+    }
+
+    useEffect(() => {
+        fetchTodaysOrdersStats();
+        fetchUpcomingReservationsCount();
+        fetchTodaysSales();
+    }, []);
+
     // Open logout dropdown when clicked on user name and surname
     const handleUsernameClick = () => {
         setShowLogout(!showLogout);
@@ -89,13 +153,13 @@ function ManagerHomePage({ user, setUser }) {
 
       <div className="flex space-x-15 mx-4">
             <div className="w-1/3">
-                <TodaysOrders />
+                <TodaysOrders activeCount={todaysOrdersStats?.activeCount} finishedCount={todaysOrdersStats?.finishedCount} />
             </div>
             <div className="w-1/3">
-                <UpcomingReservations />
+                <UpcomingReservations reservationCount={upcomingReservationsCount ?? 0}/>
             </div>
             <div className="w-1/3">
-                <TodaysSales />
+                <TodaysSales salesAmount={todaysSales ?? 0} />
             </div>
       </div>
 

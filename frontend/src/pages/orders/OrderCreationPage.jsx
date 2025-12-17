@@ -24,6 +24,7 @@ function OrderCreationPage() {
   const [productsError, setProductsError] = useState(null);
 
   const [orderItems, setOrderItems] = useState([]);
+  const [discounts, setDiscounts] = useState([]);
 
   const [orderLoading, setOrderLoading] = useState(
     editingOrderId ? true : false
@@ -105,6 +106,24 @@ function OrderCreationPage() {
     };
 
     fetchPlaces();
+  }, []);
+
+  useEffect(() => {
+    const fetchDiscounts = async () => {
+      try {
+        const res = await fetch("/api/discounts/active", {
+          credentials: "include",
+        });
+        const data = await res.json();
+        if (res.ok) {
+          setDiscounts(data.discounts || []);
+        }
+      } catch (e) {
+        console.error("Failed to fetch discounts", e);
+      }
+    };
+
+    fetchDiscounts();
   }, []);
 
   //new order - first free place
@@ -209,48 +228,118 @@ function OrderCreationPage() {
     fetchOrder();
   }, [editingOrderId]);
 
+  function getBestOrderDiscount(discounts) {
+    const orderDiscounts = (discounts || []).filter(
+        (d) => d.individualItemDiscount === false
+    );
+
+    if (!orderDiscounts.length) return null;
+
+    return orderDiscounts.reduce((best, current) =>
+        current.amount > best.amount ? current : best
+    );
+  }
+
+  function getDiscountForProduct(discounts, productId) {
+    const list = discounts || [];
+
+    // 1) product-specific discount
+    const itemDiscount = list.find(
+        (d) =>
+            d.individualItemDiscount === true &&
+            (
+                d.products?.some((p) => p.id === productId) ||
+                d.productIds?.includes(productId)
+            )
+    );
+
+    if (itemDiscount) return itemDiscount;
+
+    // 2) BEST order-wide discount
+    return getBestOrderDiscount(list);
+  }
+
+  function round2(n) {
+    return Math.round((n + Number.EPSILON) * 100) / 100;
+  }
+
+  function applySingleDiscount(price, discount) {
+    if (!discount) return { finalPrice: round2(price), discountId: null };
+
+    let finalPrice = price;
+
+    if (discount.percentDiscount) {
+      finalPrice = finalPrice * (1 - discount.amount / 100);
+    } else {
+      finalPrice = Math.max(0, finalPrice - discount.amount);
+    }
+
+    return { finalPrice: round2(finalPrice), discountId: discount.id };
+  }
+
+  function getDiscountLabelById(discounts, id) {
+    const d = (discounts || []).find((x) => x.id === id);
+    if (!d) return null;
+    return d.percentDiscount ? `-${d.amount}%` : `-${Number(d.amount).toFixed(2)}€`;
+  }
+
+
   const handleAddProduct = (product) => {
     if (product.variationGroups && product.variationGroups.length > 0) {
       setVariationProduct(product);
-    } else {
-      const unitPrice = Number(product.priceWithTax);
-      const newItem = {
-        orderItemId: `oi-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-        orderId: editingOrderId || null,
-        productId: product.id,
-        productVariationIds: [],
-        discountId: null,
-        amount: 1,
-        unitPrice,
-        totalPrice: unitPrice,
-        isAltered: false,
-        displayName: product.name,
-      };
-      setOrderItems((prev) => [...prev, newItem]);
+      return;
     }
+
+    const base = Number(product.priceWithTax);
+
+    const discount = getDiscountForProduct(discounts, product.id);
+    const { finalPrice, discountId } = applySingleDiscount(base, discount);
+
+    const unitPrice = finalPrice;
+
+    const newItem = {
+      orderItemId: `oi-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      orderId: editingOrderId || null,
+      productId: product.id,
+      productVariationIds: [],
+      discountId,
+      amount: 1,
+      unitPrice,
+      totalPrice: unitPrice,
+      isAltered: false,
+      displayName: product.name,
+    };
+
+    setOrderItems((prev) => [...prev, newItem]);
   };
 
   const handleConfirmVariations = (
-    product,
-    selectedVariationIds,
-    selectedLabels,
-    addedPrice
+      product,
+      selectedVariationIds,
+      selectedLabels,
+      addedPrice
   ) => {
     const basePrice = Number(product.price ?? product.basePrice ?? 0);
     const extra = Number(addedPrice || 0);
     const taxPct = Number(product.tax.value);
-    const unitPrice = (basePrice + extra) * (1 + taxPct / 100);
+
+    const baseWithTax = (basePrice + extra) * (1 + taxPct / 100);
+
+    const discount = getDiscountForProduct(discounts, product.id);
+    const { finalPrice, discountId } = applySingleDiscount(baseWithTax, discount);
+
+    const unitPrice = finalPrice;
     const displayName = `${product.name} (${selectedLabels.join(", ")})`;
 
     const newItem = {
       orderItemId:
-        typeof crypto !== "undefined" && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `oi-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `oi-${Date.now()}-${Math.random().toString(16).slice(2)}`,
       orderId: editingOrderId || null,
       productId: product.id,
       productVariationIds: selectedVariationIds,
-      discountId: null,
+      discountId,
       amount: 1,
       unitPrice,
       totalPrice: unitPrice,
@@ -520,26 +609,45 @@ function OrderCreationPage() {
             {orderItems.map((item) => (
               <div
                 key={item.orderItemId}
-                className="flex justify-between items-center px-4 py-2 bg-gray-900 text-white text-sm border-b border-gray-700"
+                className="flex items-center px-4 py-2 bg-gray-900 text-white text-sm border-b border-gray-700"
               >
-                <div className="flex items-center gap-2">
+                {/* LEFT SIDE: remove + name + discount */}
+                <div className="flex items-start gap-2 min-w-0 flex-1">
                   <button
-                    className="text-red-400 hover:text-red-500 font-bold"
-                    onClick={() => handleRemoveItem(item.orderItemId)}
-                    aria-label="Remove item"
+                      className="text-red-400 hover:text-red-500 font-bold flex-shrink-0 mt-0.5"
+                      onClick={() => handleRemoveItem(item.orderItemId)}
+                      aria-label="Remove item"
                   >
                     ✕
                   </button>
-                  <span>{item.displayName}</span>
+                  
+                  <div className="leading-snug break-words">
+                    <span className="align-middle">
+                      {item.displayName}
+                    </span>
+                    
+                    {' '}
+                    
+                    {item.discountId && (
+                        <span className="inline-block align-middle text-xs px-2 py-0.5 ml-1 rounded-full bg-green-700 text-white whitespace-nowrap">
+                          {getDiscountLabelById(discounts, item.discountId)}
+                        </span>
+                    )}
+
+                  </div>
                 </div>
-                <span>{item.totalPrice.toFixed(2)}</span>
+
+                {/* RIGHT SIDE: price, always aligned */}
+                <div className="ml-4 font-semibold whitespace-nowrap flex-shrink-0">
+                  {item.totalPrice.toFixed(2)} €
+                </div>
               </div>
             ))}
           </div>
 
           <div className="px-4 py-3 bg-gray-300 flex justify-between items-center border-t border-gray-400">
             <span className="font-semibold">Total:</span>
-            <span className="font-semibold">{total.toFixed(2)}</span>
+            <span className="font-semibold">{total.toFixed(2)} €</span>
           </div>
 
           <div className="px-4 py-4 flex justify-between gap-3 bg-gray-200">
@@ -573,13 +681,14 @@ function OrderCreationPage() {
       )}
 
       {showPaymentModal && (
-        <OrderPaymentModal
-          tableName={currentPlaceName}
-          items={orderItems}
-          total={total}
-          onCancel={() => setShowPaymentModal(false)}
-          onConfirm={handlePaymentConfirmed}
-        />
+          <OrderPaymentModal
+              tableName={currentPlaceName}
+              items={orderItems}
+              total={total}
+              discounts={discounts}
+              onCancel={() => setShowPaymentModal(false)}
+              onConfirm={handlePaymentConfirmed}
+          />
       )}
     </div>
   );

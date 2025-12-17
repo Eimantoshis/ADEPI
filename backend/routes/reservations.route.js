@@ -3,6 +3,7 @@ import { createReservation, getReservationsByPeriod } from "../controllers/reser
 import { protectRoute } from "../middleware/protectRoute.js";
 import { getAllReservations } from "../controllers/reservations.controller.js";
 import { updateReservation } from "../controllers/reservations.controller.js";
+import { getUpcomingReservationsCount } from "../controllers/reservations.controller.js";
 
 const router = express.Router();
 
@@ -12,6 +13,7 @@ router.use(protectRoute);
 router.post("/", createReservation);
 router.get("/by-period", getReservationsByPeriod);
 router.get("/", protectRoute, getAllReservations);
+router.get("/upcoming", protectRoute, getUpcomingReservationsCount);
 router.put("/:id", protectRoute, updateReservation);
 
 export default router;

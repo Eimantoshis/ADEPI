@@ -57,8 +57,15 @@ function OrderMainPage() {
 
   return (
     <div>
-      <BackButton to="/" /> 
-      {/* kad negriztu i order editor, o i main page */}
+      <div className="flex justify-between items-center p-5 pr-10 pl-0">
+        <BackButton to="/" /> {/* To make it go to main page */}
+        <button
+          onClick={() => navigate("/orders/closed")}
+          className="bg-red-600 text-white hover:bg-red-700 focus:ring-red-500 text-white font-semibold px-6 py-2 rounded-full transition cursor-pointer"
+        >
+          Closed orders
+        </button>
+      </div>
 
       <div className="flex justify-between items-center p-4 px-10">
         <div>Active Orders</div>

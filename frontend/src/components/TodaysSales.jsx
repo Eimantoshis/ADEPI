@@ -1,4 +1,4 @@
-export function TodaysSales() {
+export function TodaysSales({salesAmount = 0}) {
     return (
         <div className="w-full">
             <table className="min-w-full table-auto border-2">
@@ -9,7 +9,7 @@ export function TodaysSales() {
                 </thead>
                 <tbody>
                     <tr className="border-t-2">
-                        <td className="py-1 px-3 text-sm text-center">2487.50</td>
+                        <td className="py-1 px-3 text-sm text-center">{salesAmount}€</td>
                     </tr>
                 </tbody>
             </table>
