@@ -47,6 +47,14 @@ const DiscountMainPage = () => {
       try {
         const res = await fetch('/api/products');
         const data = await res.json();
+
+        if (res.ok) {
+          setProducts(data.products || []);
+        } 
+        else {
+          console.error('Failed to fetch products', data.error);
+        }
+
         setProducts(data.products);
       } 
       catch (err) {
@@ -98,10 +106,9 @@ const DiscountMainPage = () => {
                   <div className="flex items-center">
                     <img src={percentIcon} alt="(%)" className="w-10 h-10" />
                     <span className="ml-2">
-                      {discount.percentDiscount ? `${discount.amount} %` : `${discount.amount} eur`}
+                      {discount.percentDiscount ? `${discount.amount} %` : `${discount.amount} €`}
                     </span>
                   </div>
-                  {discount.individualItemDiscount && discount.productId ? " (Product-specific)" : ""}
                 </div>
                 <div className="text-sm text-gray-600">
                   Expires in: 

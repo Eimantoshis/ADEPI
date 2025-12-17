@@ -18,7 +18,7 @@ const DiscountCreationPage = () => {
 
   const [selectedProductId, setSelectedProductId] = useState(null);
   const [selectedProductName, setSelectedProductName] = useState('');
-
+  const today = new Date().toISOString().split("T")[0];;
 
   useEffect(() => {
     if (!discountId) return;
@@ -32,7 +32,7 @@ const DiscountCreationPage = () => {
           setDiscountType(discount.percentDiscount ? 'percentage' : 'fixed');
           setStartDate(discount.startDate?.slice(0, 10) || '');
           setEndDate(discount.endDate?.slice(0, 10) || '');
-          setApplyToIndividual(data.discount.individualItemDiscount);
+          setApplyToIndividual(discount.individualItemDiscount);
           setSelectedProductId(discount.productId || null);
           if (discount.individualItemDiscount) {
             const prodRes = await fetch('/api/products');
@@ -177,6 +177,7 @@ const DiscountCreationPage = () => {
                 onChange={(e) => setDiscountValue(e.target.value)}
                 className="flex-1 px-4 py-3 border-2 border-gray-800 rounded focus:outline-none focus:ring-2 focus:ring-gray-400"
                 placeholder='Amount'
+                min={0}
                 />
                 <button
                 onClick={handleToggleDiscountType}
@@ -195,6 +196,7 @@ const DiscountCreationPage = () => {
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
                   className="w-full px-4 py-3 border-2 border-gray-800 rounded focus:outline-none focus:ring-2 focus:ring-gray-400"
+                  min={today}
                 />
               </div>
               <div className="flex-1">
@@ -204,10 +206,10 @@ const DiscountCreationPage = () => {
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
                   className="w-full px-4 py-3 border-2 border-gray-800 rounded focus:outline-none focus:ring-2 focus:ring-gray-400"
+                  min={startDate || today}
                 />
               </div>
             </div>
-
             <div className="bg-gray-400 rounded flex items-center justify-between px-4 py-3">
                 <span className="text-white font-medium">Apply to individual item</span>
                 <button
@@ -232,7 +234,7 @@ const DiscountCreationPage = () => {
                   disabled={loadingProducts}
                 >
                   <span className="font-medium">
-                    {loadingProducts ? 'Loading products' : (selectedProductName || 'Selected product')}
+                    {loadingProducts ? 'Loading products' : (selectedProductName || 'Select a product')}
                   </span>
                   <ChevronDown className="w-5 h-5" />
                 </button>
