@@ -203,7 +203,7 @@ export const getOrderById = async (req, res) => {
 export const getTodaysOrdersStats = async (req, res) => {
   try {
     if (!req.user) {
-      logWarn('Unauthorized getOrders attempt', { 
+      logWarn('Unauthorized getTodaysOrdersStats attempt', { 
         ip: req.ip
       });
       return res.status(401).json({ error: "Unauthorized" });
@@ -271,6 +271,73 @@ export const getTodaysOrdersStats = async (req, res) => {
     res.status(200).json({ stats });
   } catch (error) {
     logError('Error in getTodaysOrderStats controller', error, {
+      userId: req.user?.id,
+      email: req.user?.email
+    });
+    res.status(500).json({ error: "Internal server error" });
+  }
+}
+
+// GET /api/orders/todaysSales
+export const getTodaysSales = async (req, res) => {
+  try {
+    if (!req.user) {
+      logWarn('Unauthorized getTodaysSales attempt', { 
+        ip: req.ip
+      });
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    let filterByUser = {};
+
+    if(req.user.role === "BUSINESS_ADMIN") {
+      const ownedBusinesses = await prisma.business.findMany({
+        where : { owner: req.user.id },
+        select: { id: true }
+      })
+
+      const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+      filterByUser = {
+        businessId: { in: ownedBusinessesIds }
+      }
+    } else {
+      filterByUser = {
+        business: {
+          users: { some: { id: req.user.id } },
+        }
+      }
+    }
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const salesResult = await prisma.orderPayment.aggregate({
+      _sum: { paymentSum: true },
+      where: {
+        order: {
+          ...filterByUser,
+          dateTime: { gte: todayStart, lte: todayEnd },
+          status: "PAID",
+        }
+      },
+    });
+
+    const sales = Number(salesResult._sum.paymentSum).toFixed(2) || 0;
+
+    logInfo("Today's sales retrieved successfully", {
+      userId: req.user.id,
+      email: req.user.email,
+      businessId: req.user.businessId,
+      todaysSales: sales
+    });
+
+    res.status(200).json({ sales });
+  } catch (error) {
+    logError('Error in getTodaysSales controller', error, {
       userId: req.user?.id,
       email: req.user?.email
     });

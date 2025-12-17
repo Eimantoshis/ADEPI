@@ -18,6 +18,8 @@ router.get("/closed", orderController.getClosedOrders);
 
 router.get("/todaysOrdersStats", orderController.getTodaysOrdersStats);
 
+router.get("/todaysSales", orderController.getTodaysSales);
+
 router.get("/:orderId", orderController.getOrderById);
 
 router.post("/", orderController.createOrder);

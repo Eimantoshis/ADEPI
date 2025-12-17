@@ -20,6 +20,7 @@ function ManagerHomePage({ user, setUser }) {
 
     const [todaysOrdersStats, setTodaysOrdersStats] = useState(null);
     const [upcomingReservationsCount, setUpcomingReservationsCount] = useState(null);
+    const [todaysSales, setTodaysSales] = useState(null);
 
     const fetchTodaysOrdersStats = async () => {
         try {
@@ -57,9 +58,28 @@ function ManagerHomePage({ user, setUser }) {
         }
     }
 
+    const fetchTodaysSales = async () => {
+        try {
+            const res = await fetch("/api/orders/todaysSales", {
+                credentials: "include"
+            });
+
+            const data = await res.json();
+
+            if(!res.ok) {
+                throw new Error(data.error || "Today's sales fetch failed");
+            }
+
+            setTodaysSales(data.sales);
+        } catch (error) {
+            console.log("Today's sales fetch error:", error.message);
+        }
+    }
+
     useEffect(() => {
         fetchTodaysOrdersStats();
         fetchUpcomingReservationsCount();
+        fetchTodaysSales();
     }, []);
 
     // Open logout dropdown when clicked on user name and surname
@@ -139,7 +159,7 @@ function ManagerHomePage({ user, setUser }) {
                 <UpcomingReservations reservationCount={upcomingReservationsCount ?? 0}/>
             </div>
             <div className="w-1/3">
-                <TodaysSales />
+                <TodaysSales salesAmount={todaysSales ?? 0} />
             </div>
       </div>
 
