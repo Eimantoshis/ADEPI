@@ -78,29 +78,48 @@ export const getOrders = async (req, res) => {
 };
 
 // GET /api/orders/closed
-export const getPaidOrders = async (req, res) => {
+export const getClosedOrders = async (req, res) => {
   try {
     if (!req.user) {
-      logWarn('Unauthorized getPaidOrders attempt', { 
+      logWarn('Unauthorized getClosedOrders attempt', { 
         ip: req.ip
       });
       return res.status(401).json({ error: "Unauthorized" });
     }
 
+    let filterByUser = {};
+
+    if(req.user.role === "BUSINESS_ADMIN") {
+      const ownedBusinesses = await prisma.business.findMany({
+        where : { owner: req.user.id },
+        select: { id: true }
+      })
+
+      const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+      filterByUser = {
+        businessId: { in: ownedBusinessesIds }
+      }
+    } else {
+      filterByUser = {
+        business: {
+          users: { some: { id: req.user.id } },
+        }
+      }
+    }
+
     const where = {
-      business: {
-        users: { some: { id: req.user.id } },
-      },
-      status: "PAID"
+      ...filterByUser,
+      status: { in: ["PAID", "CANCELLED", "REFUNDED"] }
     };
 
     const orders = await prisma.order.findMany({
       where,
-      include: { place: true, payments: true },
+      include: { place: true, payments: true, user: true },
       orderBy: { dateTime: "desc" },
     });
 
-    logInfo('Paid orders retrieved successfully', {
+    logInfo('Closed orders retrieved successfully', {
       userId: req.user.id,
       email: req.user.email,
       businessId: req.user.businessId,
@@ -109,7 +128,7 @@ export const getPaidOrders = async (req, res) => {
 
     res.status(200).json({ orders });
   } catch (error) {
-    logError('Error in getPaidOrders controller', error, {
+    logError('Error in getClosedOrders controller', error, {
       userId: req.user?.id,
       email: req.user?.email
     });
@@ -179,6 +198,152 @@ export const getOrderById = async (req, res) => {
         res.status(500).json({ error: "Internal server error" });
     }
 };
+
+// GET /api/orders/todaysOrdersStats
+export const getTodaysOrdersStats = async (req, res) => {
+  try {
+    if (!req.user) {
+      logWarn('Unauthorized getTodaysOrdersStats attempt', { 
+        ip: req.ip
+      });
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    let filterByUser = {};
+
+    if(req.user.role === "BUSINESS_ADMIN") {
+      const ownedBusinesses = await prisma.business.findMany({
+        where : { owner: req.user.id },
+        select: { id: true }
+      })
+
+      const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+      filterByUser = {
+        businessId: { in: ownedBusinessesIds }
+      }
+    } else {
+      filterByUser = {
+        business: {
+          users: { some: { id: req.user.id } },
+        }
+      }
+    }
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const todaysOrdersGrouped = await prisma.order.groupBy({
+      by: ["status"],
+      where: {
+        ...filterByUser,
+        dateTime: { gte: todayStart, lte: todayEnd },
+        status: { in: ["IN_PROGRESS", "PAID"] },
+      },
+      _count: { status: true },
+    });
+
+    let stats = {
+      activeCount: 0,
+      finishedCount: 0
+    }
+
+    for(const groupedOrder of todaysOrdersGrouped) {
+      if(groupedOrder.status === "IN_PROGRESS") {
+        stats.activeCount = groupedOrder._count.status;
+      }
+      else if (groupedOrder.status === "PAID") {
+        stats.finishedCount = groupedOrder._count.status;
+      }
+    }
+
+    logInfo("Today's orders statistics retrieved successfully", {
+      userId: req.user.id,
+      email: req.user.email,
+      businessId: req.user.businessId,
+      activeOrderCount: stats.activeCount,
+      finishedOrderCount: stats.finishedCount
+    });
+
+    res.status(200).json({ stats });
+  } catch (error) {
+    logError('Error in getTodaysOrderStats controller', error, {
+      userId: req.user?.id,
+      email: req.user?.email
+    });
+    res.status(500).json({ error: "Internal server error" });
+  }
+}
+
+// GET /api/orders/todaysSales
+export const getTodaysSales = async (req, res) => {
+  try {
+    if (!req.user) {
+      logWarn('Unauthorized getTodaysSales attempt', { 
+        ip: req.ip
+      });
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    let filterByUser = {};
+
+    if(req.user.role === "BUSINESS_ADMIN") {
+      const ownedBusinesses = await prisma.business.findMany({
+        where : { owner: req.user.id },
+        select: { id: true }
+      })
+
+      const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+      filterByUser = {
+        businessId: { in: ownedBusinessesIds }
+      }
+    } else {
+      filterByUser = {
+        business: {
+          users: { some: { id: req.user.id } },
+        }
+      }
+    }
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const salesResult = await prisma.orderPayment.aggregate({
+      _sum: { paymentSum: true },
+      where: {
+        order: {
+          ...filterByUser,
+          dateTime: { gte: todayStart, lte: todayEnd },
+          status: "PAID",
+        }
+      },
+    });
+
+    const sales = Number(salesResult._sum.paymentSum).toFixed(2) || 0;
+
+    logInfo("Today's sales retrieved successfully", {
+      userId: req.user.id,
+      email: req.user.email,
+      businessId: req.user.businessId,
+      todaysSales: sales
+    });
+
+    res.status(200).json({ sales });
+  } catch (error) {
+    logError('Error in getTodaysSales controller', error, {
+      userId: req.user?.id,
+      email: req.user?.email
+    });
+    res.status(500).json({ error: "Internal server error" });
+  }
+}
 
 // POST /api/orders
 // body: { placeId, items[], status?, payment{ paymentType, tip?, total } }
