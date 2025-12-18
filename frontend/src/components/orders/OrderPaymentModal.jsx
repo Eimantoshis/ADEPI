@@ -66,7 +66,7 @@ export function OrderPaymentModal({
           setMessage("Payment successful");
           setTimeout(() => 
             {
-              onConfirm({ paymentSum: parseFloat(paidAmount), paymentType, tip: parseFloat(tip) });
+              onConfirm({ paymentSum: parseFloat(paidAmount), paymentType, tip: parseFloat(tip),  paymentId: paymentIntent.id});
             }, 2000);
         }
       } 
@@ -76,7 +76,7 @@ export function OrderPaymentModal({
       setIsProcessing(false);
     } 
     else {
-      onConfirm({ paymentSum: parseFloat(paidAmount), paymentType, tip: parseFloat(tip) });
+      onConfirm({ paymentSum: parseFloat(paidAmount), paymentType, tip: parseFloat(tip), paymentId: null });
     }
   };
 

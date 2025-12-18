@@ -451,21 +451,20 @@ function OrderCreationPage() {
 
 
   const handlePaymentConfirmed = async (paymentPayload) => {
-    // Only show confirmation popup for non-card payments
     if (paymentPayload.paymentType !== "CARD") {
       const confirmed = window.confirm(
         "Are you sure you want to confirm this payment?"
       );
       if (!confirmed) return;
     }
-  
+
     if (!selectedPlaceId) {
       alert("No place selected.");
       return;
     }
-  
+
     const itemsPayload = buildItemsPayload();
-  
+
     const payload = {
       items: itemsPayload,
       status: "PAID",
@@ -474,9 +473,10 @@ function OrderCreationPage() {
         paymentType: paymentPayload.paymentType,
         tip: paymentPayload.tip,
         total,
+        paymentId: paymentPayload.paymentId,
       },
     };
-  
+
     try {
       let res;
       if (isCreateMode) {
@@ -494,14 +494,14 @@ function OrderCreationPage() {
           body: JSON.stringify(payload),
         });
       }
-  
+
       const data = await res.json();
-  
+
       if (!res.ok) {
         alert(data.error || "Failed to save order");
         return;
       }
-  
+
       setShowPaymentModal(false);
       setOrderItems([]);
       navigate("/orders");

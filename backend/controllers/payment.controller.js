@@ -20,3 +20,32 @@ export const createPaymentIntent = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
+
+export const refundPayment = async (req, res) => {
+    try {
+      const { paymentIntentId } = req.body;
+  
+      if (!paymentIntentId) {
+        return res.status(400).json({ error: "Payment intent ID is required" });
+      }
+  
+      const refund = await stripe.refunds.create({
+        payment_intent: paymentIntentId,
+      });
+  
+      res.status(200).json({
+        success: true,
+        refund: {
+          id: refund.id,
+          amount: refund.amount,
+          status: refund.status,
+        },
+      });
+    } 
+    catch (error) {
+      console.error("Stripe refund error:", error);
+      res.status(500).json({ 
+        error: error.message || "Failed to process refund" 
+      });
+    }
+  };
