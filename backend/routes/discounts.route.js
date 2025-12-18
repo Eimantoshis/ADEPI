@@ -17,6 +17,6 @@ router.post('/', discountController.createDiscount);
 router.put('/:discountId', discountController.updateDiscount);
 router.delete('/:discountId', discountController.deleteDiscount);
 
-router.get("/active", protectRoute, discountController.getActiveDiscounts);
+router.get("/active", discountController.getActiveDiscounts);
 
 export default router;

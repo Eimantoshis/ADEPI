@@ -185,7 +185,10 @@ function OwnerHomePage({ user, setUser }) {
                         icon={Building2}
                         onClick={() => navigate('/business')}
                     />
-                    <MainMenuButton text="Discounts" iconImage={discountsImage}/>
+                    <MainMenuButton 
+                        text="Discounts" 
+                        iconImage={discountsImage}
+                        onClick={() => navigate('/discounts')}/>
                 </div>
             </div>
         </div>

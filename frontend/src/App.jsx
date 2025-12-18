@@ -133,6 +133,9 @@ function App() {
             } />
 
             <Route path="/taxes" element={<Taxes user={user} />} />
+            <Route path="/discounts" element={<DiscountMainPage />}/>
+            <Route path="/discounts/create" element={<DiscountCreationPage />}/>
+            <Route path="/discounts/edit/:id" element={<DiscountCreationPage />} />
           </>
         )}
 
