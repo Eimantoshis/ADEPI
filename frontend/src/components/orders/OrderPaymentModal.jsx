@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 function getDiscountLabelById(discounts, id) {
   if (!id) return null;
@@ -21,6 +21,30 @@ export function OrderPaymentModal({
   const [paidAmount, setPaidAmount] = useState(total.toFixed(2));
   const [tip, setTip] = useState("0.00");
   const [paymentType, setPaymentType] = useState("CASH"); // PaymentType enum
+
+  useEffect(() => {
+    if (paymentType !== "CASH") {
+      setPaidAmount(total.toFixed(2));
+    }
+  }, [paymentType, total]);
+  <input
+    className="w-full border border-black px-2 py-1 bg-white disabled:bg-gray-200 disabled:text-gray-600"
+    type="number"
+    step="0.01"
+    min={total.toFixed(2)}
+    value={paidAmount}
+    onChange={(e) => setPaidAmount(e.target.value)}
+    disabled={paymentType !== "CASH"}
+  />
+
+
+  const paid = parseFloat(paidAmount) || 0;
+
+  const change =
+    paymentType === "CASH" && paid > total
+      ? paid - total
+      : 0;
+
 
   const handleConfirm = () => {
     const payload = {
@@ -48,9 +72,9 @@ export function OrderPaymentModal({
                 </span>
                 {" "}
                 {item.discountId && (
-                    <span className="inline-block align-middle text-xs px-2 py-0.5 ml-1 rounded-full bg-green-700 text-white whitespace-nowrap">
-                      {getDiscountLabelById(discounts, item.discountId)}
-                    </span>
+                  <span className="inline-block align-middle text-xs px-2 py-0.5 ml-1 rounded-full bg-green-700 text-white whitespace-nowrap">
+                    {getDiscountLabelById(discounts, item.discountId)}
+                  </span>
                 )}
               </div>
 
@@ -72,14 +96,22 @@ export function OrderPaymentModal({
           </label>
 
           <input
-              className="w-full border border-black px-2 py-1 bg-white"
-              type="number"
-              step="0.01"
-              min={total.toFixed(2)}
-              value={paidAmount}
-              onChange={(e) => setPaidAmount(e.target.value)}
+            className="w-full border border-black px-2 py-1 bg-white disabled:bg-gray-200 disabled:text-gray-600"
+            type="number"
+            step="0.01"
+            min={total.toFixed(2)}
+            value={paidAmount}
+            onChange={(e) => setPaidAmount(e.target.value)}
+            disabled={paymentType !== "CASH"}
           />
+
         </div>
+
+        {paymentType === "CASH" && change > 0 && (
+          <div className="mt-2 px-2 py-1 bg-green-200 border border-green-700 text-green-900 font-semibold text-sm">
+            Change: {change.toFixed(2)} €
+          </div>
+        )}
 
         <div className="mb-2">
           <label className="block text-sm font-semibold mb-1">
@@ -87,13 +119,13 @@ export function OrderPaymentModal({
           </label>
 
           <input
-              className="w-full border border-black px-2 py-1 bg-white"
-              type="number"
-              step="0.01"
-              min="0"
-              placeholder="0.00"
-              value={tip}
-              onChange={(e) => setTip(e.target.value)}
+            className="w-full border border-black px-2 py-1 bg-white"
+            type="number"
+            step="0.01"
+            min="0"
+            placeholder="0.00"
+            value={tip}
+            onChange={(e) => setTip(e.target.value)}
           />
         </div>
 
