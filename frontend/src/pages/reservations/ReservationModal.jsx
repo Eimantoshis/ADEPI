@@ -32,14 +32,14 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
     const [occupiedPlaces, setOccupiedPlaces] = useState([]);
     const [products, setProducts] = useState([]);
     const [selectedProducts, setSelectedProducts] = useState([]);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const [form, setForm] = useState({
-        date:
-            reservation?.startTime
-                ? reservation.startTime.substring(0, 10)
-                : reservation?.presetDate
-                    ? formatDate(reservation.presetDate)
-                    : "",
+        date: reservation?.startTime
+            ? reservation.startTime.substring(0, 10)
+            : reservation?.presetDate
+                ? formatDate(reservation.presetDate)
+                : "",
         startTime: reservation?.startTime
             ? extractLocalTimeISO(reservation.startTime)
             : "",
@@ -74,12 +74,7 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
             const start = new Date(`${form.date}T${form.startTime}:00`).toISOString();
             const end = new Date(`${form.date}T${form.finishTime}:00`).toISOString();
 
-            const occupied = await fetchOccupiedPlaces(
-                start,
-                end,
-                reservation?.id
-            );
-
+            const occupied = await fetchOccupiedPlaces(start, end, reservation?.id);
             setOccupiedPlaces(occupied);
         }
 
@@ -106,7 +101,6 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
     }, [reservation]);
 
     function updateField(field, value) {
-        // Round time inputs to nearest 10 minutes
         if (field === "startTime" || field === "finishTime") {
             if (value) {
                 const [hours, minutes] = value.split(':');
@@ -131,7 +125,6 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
         const endTimeISO = new Date(`${form.date}T${form.finishTime}:00`);
         const now = new Date();
         
-        // Prevent reservations in the past
         if (startTimeISO < now) {
             alert("Cannot create a reservation in the past");
             return;
@@ -142,6 +135,8 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
             return;
         }
 
+        setIsSubmitting(true);
+        
         const payload = {
             name: form.name,
             phoneNumber: form.phone,
@@ -163,176 +158,197 @@ export default function ReservationModal({ reservation, close, refreshKey }) {
         } catch (err) {
             console.error("Failed to save reservation:", err);
             alert("Failed to save reservation");
+        } finally {
+            setIsSubmitting(false);
         }
     }
 
     return (
-        <div className="fixed inset-0 bg-white bg-opacity-80 flex justify-center items-center">
-            <div className="bg-white p-6 rounded-lg border-2 border-black max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex justify-center items-center z-[60] p-4">
+            <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl border border-slate-500/30 p-6 max-w-4xl w-full max-h-[90vh] overflow-y-auto [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-700/30 [&::-webkit-scrollbar-thumb]:bg-slate-500/50 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb:hover]:bg-slate-500/70">
+                
                 <WeeklyCalendar
                     selectedDate={form.date}
                     refreshKey={refreshKey}
                     onSelectEmptySlot={(d) => updateField("date", formatDate(d))}
                 />
 
-                <h2 className="text-xl font-bold my-4">
+                <h2 className="text-2xl font-bold text-white mb-6">
                     {isEditing ? "Edit Reservation" : "Add Reservation"}
                 </h2>
 
-                <div className="grid grid-cols-2 gap-3">
-                    <label className="flex flex-col text-sm font-semibold">
+                <div className="grid grid-cols-2 gap-4 mb-6 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-700/30 [&::-webkit-scrollbar-thumb]:bg-slate-500/50 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb:hover]:bg-slate-500/70">
+                    <label className="flex flex-col text-sm font-semibold text-slate-200">
                         Date*
                         <input
                             type="date"
                             value={form.date}
                             min={getTodayString()}
                             onChange={(e) => updateField("date", e.target.value)}
-                            className="border rounded p-1"
+                            className="mt-1 px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition"
                         />
                     </label>
 
-                    <label className="flex flex-col text-sm font-semibold">
+                    <label className="flex flex-col text-sm font-semibold text-slate-200">
                         Start Time*
                         <input
                             type="time"
                             value={form.startTime}
                             onChange={(e) => updateField("startTime", e.target.value)}
                             step="600"
-                            className="border rounded p-1"
+                            className="mt-1 px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition"
                         />
                     </label>
 
-                    <label className="flex flex-col text-sm font-semibold">
+                    <label className="flex flex-col text-sm font-semibold text-slate-200">
                         Finish Time*
                         <input
                             type="time"
                             value={form.finishTime}
                             onChange={(e) => updateField("finishTime", e.target.value)}
                             step="600"
-                            className="border rounded p-1"
+                            className="mt-1 px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition"
                         />
                     </label>
 
-                    <label className="flex flex-col text-sm font-semibold">
+                    <label className="flex flex-col text-sm font-semibold text-slate-200">
                         Name*
                         <input
                             value={form.name}
                             onChange={(e) => updateField("name", e.target.value)}
-                            className="border rounded p-1"
+                            className="mt-1 px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition"
                         />
                     </label>
 
-                    <label className="flex flex-col text-sm font-semibold">
+                    <label className="flex flex-col text-sm font-semibold text-slate-200">
                         Phone Number*
                         <input
                             value={form.phone}
                             onChange={(e) => updateField("phone", e.target.value)}
-                            className="border rounded p-1"
+                            className="mt-1 px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition"
                         />
                     </label>
 
-                    <label className="flex flex-col text-sm font-semibold col-span-2">
-                        Special request
-                        <input
-                            value={form.request}
-                            onChange={(e) => updateField("request", e.target.value)}
-                            className="border rounded p-1"
-                        />
-                    </label>
-
-                    <label className="flex flex-col text-sm font-semibold">
+                    <label className="flex flex-col text-sm font-semibold text-slate-200">
                         Amount of People
                         <input
                             type="number"
                             min="1"
                             value={form.people}
                             onChange={(e) => updateField("people", e.target.value)}
-                            className="border rounded p-1"
+                            className="mt-1 px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [&::-moz-appearance]:textfield"
                         />
                     </label>
 
-                    <label className="flex flex-col text-sm font-semibold col-span-2">
-                        Select table(s)
-                        <div className="flex flex-wrap gap-2 mt-2">
-
-                            {places.map((place) => {
-                                const isSelected = selectedPlaces.includes(place.id);
-                                const isOccupied =
-                                    occupiedPlaces.includes(place.id) && !isSelected;
-
-                                return (
-                                    <button
-                                        key={place.id}
-                                        type="button"
-                                        disabled={isOccupied}
-                                        className={`
-                px-3 py-1 rounded border
-                ${isOccupied
-                                            ? "bg-red-200 text-gray-500 cursor-not-allowed"
-                                            : isSelected
-                                                ? "bg-green-600 text-white"
-                                                : "bg-gray-100"}
-            `}
-                                        onClick={() => {
-                                            if (isOccupied) return;
-                                            setSelectedPlaces(prev =>
-                                                prev.includes(place.id)
-                                                    ? prev.filter(id => id !== place.id)
-                                                    : [...prev, place.id]
-                                            );
-                                        }}
-                                    >
-                                        {place.placeName}
-                                    </button>
-                                );
-                            })}
-                        </div>
+                    <label className="flex flex-col text-sm font-semibold text-slate-200 col-span-2">
+                        Special request
+                        <input
+                            value={form.request}
+                            onChange={(e) => updateField("request", e.target.value)}
+                            className="mt-1 px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition"
+                        />
                     </label>
 
-                    <label className="flex flex-col text-sm font-semibold col-span-2">
-                        Select products
-                        <div className="flex flex-wrap gap-2 mt-2">
-                            {products.map(product => {
-                                const selected = selectedProducts.includes(product.id);
+                    <label className="flex flex-col text-sm font-semibold text-slate-200 col-span-2">
+                        Select table(s)
+                        <div className="max-h-40 overflow-y-auto mt-2 pr-2 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-700/30 [&::-webkit-scrollbar-thumb]:bg-slate-500/50 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb:hover]:bg-slate-500/70">
+                            <div className="flex flex-wrap gap-2">
+                                {places.map((place) => {
+                                    const isSelected = selectedPlaces.includes(place.id);
+                                    const isOccupied = occupiedPlaces.includes(place.id) && !isSelected;
 
-                                return (
-                                    <button
-                                        key={product.id}
-                                        type="button"
-                                        className={`px-3 py-1 rounded border ${
-                                            selected ? "bg-blue-600 text-white" : "bg-gray-100"
-                                        }`}
-                                        onClick={() =>
-                                            setSelectedProducts(prev =>
-                                                prev.includes(product.id)
-                                                    ? prev.filter(id => id !== product.id)
-                                                    : [...prev, product.id]
-                                            )
-                                        }
-                                    >
-                                        {product.name}
-                                    </button>
-                                );
-                            })}
+                                    return (
+                                        <button
+                                            key={place.id}
+                                            type="button"
+                                            disabled={isOccupied}
+                                            className={`px-4 py-2 rounded-lg border font-medium transition ${
+                                                isOccupied
+                                                    ? "bg-red-500/20 border-red-400/30 text-red-300 cursor-not-allowed"
+                                                    : isSelected
+                                                        ? "bg-green-600 hover:bg-green-700 border-green-500 text-white"
+                                                        : "bg-slate-600/50 border-slate-500/30 text-slate-200 hover:bg-slate-600"
+                                            }`}
+                                            onClick={() => {
+                                                if (isOccupied) return;
+                                                setSelectedPlaces(prev =>
+                                                    prev.includes(place.id)
+                                                        ? prev.filter(id => id !== place.id)
+                                                        : [...prev, place.id]
+                                                );
+                                            }}
+                                        >
+                                            {place.placeName}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                        {occupiedPlaces.length > 0 && (
+                            <p className="text-red-400 text-xs mt-2">
+                                Red tables are occupied during selected time
+                            </p>
+                        )}
+                    </label>
+
+                    <label className="flex flex-col text-sm font-semibold text-slate-200 col-span-2">
+                        Select products
+                        <div className="max-h-40 overflow-y-auto mt-2 pr-2 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-700/30 [&::-webkit-scrollbar-thumb]:bg-slate-500/50 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb:hover]:bg-slate-500/70">
+                            <div className="flex flex-wrap gap-2">
+                                {products.map(product => {
+                                    const selected = selectedProducts.includes(product.id);
+
+                                    return (
+                                        <button
+                                            key={product.id}
+                                            type="button"
+                                            className={`px-4 py-2 rounded-lg border font-medium transition ${
+                                                selected 
+                                                    ? "bg-blue-600 hover:bg-blue-700 border-blue-500 text-white" 
+                                                    : "bg-slate-600/50 border-slate-500/30 text-slate-200 hover:bg-slate-600"
+                                            }`}
+                                            onClick={() =>
+                                                setSelectedProducts(prev =>
+                                                    prev.includes(product.id)
+                                                        ? prev.filter(id => id !== product.id)
+                                                        : [...prev, product.id]
+                                                )
+                                            }
+                                        >
+                                            {product.name}
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
                     </label>
                 </div>
 
-                {/* BUTTONS */}
-                <div className="flex justify-between mt-6">
+                <div className="flex justify-end gap-3">
                     <button
                         onClick={close}
-                        className="px-4 py-2 bg-gray-300 rounded-md"
+                        disabled={isSubmitting}
+                        className="px-6 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         Cancel
                     </button>
 
                     <button
                         onClick={handleSubmit}
-                        className="px-4 py-2 bg-green-600 text-white rounded-md"
+                        disabled={isSubmitting}
+                        className="px-6 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center min-w-[120px]"
                     >
-                        Submit
+                        {isSubmitting ? (
+                            <>
+                                <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                                </svg>
+                                Saving...
+                            </>
+                        ) : (
+                            'Submit'
+                        )}
                     </button>
                 </div>
             </div>
