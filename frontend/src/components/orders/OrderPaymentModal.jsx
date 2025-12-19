@@ -27,15 +27,6 @@ export function OrderPaymentModal({
       setPaidAmount(total.toFixed(2));
     }
   }, [paymentType, total]);
-  <input
-    className="w-full border border-black px-2 py-1 bg-white disabled:bg-gray-200 disabled:text-gray-600"
-    type="number"
-    step="0.01"
-    min={total.toFixed(2)}
-    value={paidAmount}
-    onChange={(e) => setPaidAmount(e.target.value)}
-    disabled={paymentType !== "CASH"}
-  />
 
 
   const paid = parseFloat(paidAmount) || 0;
