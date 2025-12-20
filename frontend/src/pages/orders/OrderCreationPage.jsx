@@ -285,7 +285,16 @@ function OrderCreationPage() {
 
   const handleAddProduct = (product) => {
     if (product.variationGroups && product.variationGroups.length > 0) {
-      setVariationProduct(product);
+      const sortedProduct = {
+        ...product,
+        variationGroups: product.variationGroups.map(group => ({
+          ...group,
+          variations: [...group.variations].sort(
+            (a, b) => a.priceModifier - b.priceModifier
+          )
+        }))
+      };
+      setVariationProduct(sortedProduct);
       return;
     }
 

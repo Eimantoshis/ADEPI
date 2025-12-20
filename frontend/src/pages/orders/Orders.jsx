@@ -4,7 +4,7 @@ import { BackButton } from "../../components/BackButton";
 import { OrderListCard } from "../../components/OrderListCard";
 import { ArrowLeft, Plus, ShoppingCart, Archive } from "lucide-react";
 
-function OrderMainPage() {
+function OrderMainPage({ user }) {
   const navigate = useNavigate();
 
   const [orders, setOrders] = useState([]);
@@ -83,13 +83,15 @@ function OrderMainPage() {
               Total: {orders.length} {orders.length === 1 ? 'order' : 'orders'}
             </p>
           </div>
-          <button
-            onClick={() => navigate("/orders/create")}
-            className="flex items-center gap-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold px-6 py-2.5 rounded-lg transition"
-          >
-            <Plus className="w-5 h-5" />
-            Create New Order
-          </button>
+          {user?.role !== "BUSINESS_ADMIN" && ( 
+            <button
+              onClick={() => navigate("/orders/create")}
+              className="flex items-center gap-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold px-6 py-2.5 rounded-lg transition"
+            >
+              <Plus className="w-5 h-5" />
+              Create New Order
+            </button>
+          )}
         </div>
   
         {orders.length === 0 ? (
@@ -102,7 +104,7 @@ function OrderMainPage() {
             {orders.map((order) => (
               <div
                 key={order.id}
-                onClick={() => handleOpenOrder(order.id)}
+                onClick={user?.role === "BUSINESS_ADMIN" ? undefined : () => handleOpenOrder(order.id)}
                 className="bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 hover:border-slate-400/30 rounded-2xl p-6 cursor-pointer hover:bg-slate-600/20 transition"
               >
                 <div className="flex justify-between items-center">
