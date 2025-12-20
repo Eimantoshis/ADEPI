@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Building2, ArrowLeft, AlertCircle, CheckCircle, X, Users, Mail, MapPin, Phone, UserPlus, RefreshCw, Table2, Plus, Trash2 } from 'lucide-react';
-import { BackButton } from '../components/BackButton';
 
 function Business({ user, setUser, setSelectedBusiness }) {
     const navigate = useNavigate();
@@ -400,32 +399,35 @@ function Business({ user, setUser, setSelectedBusiness }) {
     };
 
     return (
-        <div className="min-h-screen bg-gray-50 p-8">
-            <div className="max-w-4xl mx-auto mb-8">
-                <BackButton
+        <div className="min-h-screen bg-gradient-to-br from-slate-700 to-slate-900">
+            <div className="max-w-6xl mx-auto px-8 py-6">
+                <button
                     onClick={() => navigate('/')}
-                    className="flex items-center text-gray-700 hover:text-gray-900 mb-6"
+                    className="flex items-center text-slate-300 hover:text-white mb-6 transition-colors"
                 >
-                    Back
-                </BackButton>
+                    <ArrowLeft className="w-5 h-5 mr-2" />
+                    Back to Dashboard
+                </button>
 
                 {error && !showModal && !showTransferModal && !showPlacesModal && (
-                    <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+                    <div className="mb-6 bg-red-500/20 backdrop-blur-md border border-red-500/40 text-red-100 px-4 py-3 rounded-xl">
                         {error}
                     </div>
                 )}
                 
-                <div className="flex justify-between items-center mb-8">
-                    <div className="flex items-center space-x-8">
-                        <h1 className="text-2xl font-semibold">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+                    <div>
+                        <h1 className="text-3xl font-bold text-white mb-1">
                             {user.role === 'SUPER_ADMIN' ? 'All Businesses' : 'My Businesses'}
                         </h1>
-                        <span className="text-gray-600">Total: {businesses.length}</span>
+                        <p className="text-sm text-slate-300">
+                            Total: {businesses.length} {businesses.length === 1 ? 'business' : 'businesses'}
+                        </p>
                     </div>
                     {user.role === 'BUSINESS_ADMIN' && (
                         <button 
                             onClick={handleCreateNew}
-                            className="px-6 py-2 border-2 border-black rounded-full hover:bg-gray-100 transition font-medium"
+                            className="px-6 py-2.5 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition-all"
                         >
                             Create New Business
                         </button>
@@ -434,11 +436,12 @@ function Business({ user, setUser, setSelectedBusiness }) {
 
                 {loading ? (
                     <div className="text-center py-12">
-                        <p className="text-gray-500">Loading...</p>
+                        <p className="text-slate-300">Loading businesses...</p>
                     </div>
                 ) : businesses.length === 0 ? (
-                    <div className="text-center py-12 bg-white border-2 border-gray-300">
-                        <p className="text-gray-500">
+                    <div className="text-center py-16 bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 rounded-2xl">
+                        <Building2 className="w-16 h-16 text-slate-400 mx-auto mb-4" />
+                        <p className="text-slate-300 text-lg">
                             {user.role === 'SUPER_ADMIN' 
                                 ? 'No businesses have been created yet.' 
                                 : 'No businesses yet. Create your first one!'}
@@ -449,43 +452,43 @@ function Business({ user, setUser, setSelectedBusiness }) {
                         {businesses.map((business) => (
                             <div 
                                 key={business.id}
-                                className="bg-white border-2 border-black relative"
+                                className="bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 hover:border-slate-400/30 rounded-2xl overflow-hidden transition-all"
                             >
                                 <div 
                                     onClick={(e) => handleBusinessClick(business, e)}
-                                    className="p-6 cursor-pointer hover:bg-gray-50 transition"
+                                    className="p-6 cursor-pointer hover:bg-slate-600/20 transition"
                                 >
-                                    <div className="flex justify-between items-start">
+                                    <div className="flex flex-col md:flex-row justify-between items-start gap-4">
                                         <div className="flex items-start space-x-4 flex-1">
-                                            <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                                                <Building2 className="w-7 h-7 text-blue-600" />
+                                            <div className="w-14 h-14 rounded-2xl bg-slate-500/30 flex items-center justify-center flex-shrink-0">
+                                                <Building2 className="w-7 h-7 text-white opacity-90" />
                                             </div>
                                             <div className="flex-1">
-                                                <h3 className="font-semibold text-lg mb-2">
+                                                <h3 className="font-semibold text-xl mb-2 text-white">
                                                     {business.name}
                                                 </h3>
                                                 {user.role === 'SUPER_ADMIN' && (
-                                                    <p className="text-sm text-gray-600 mb-2">
+                                                    <p className="text-sm text-slate-300 mb-3">
                                                         Owner: {getOwnerDisplay(business)}
                                                     </p>
                                                 )}
-                                                <div className="space-y-1">
-                                                    <div className="flex items-center text-gray-600 text-sm">
-                                                        <Mail className="w-4 h-4 mr-2" />
+                                                <div className="space-y-2">
+                                                    <div className="flex items-center text-slate-300 text-sm">
+                                                        <Mail className="w-4 h-4 mr-2 flex-shrink-0" />
                                                         {business.email}
                                                     </div>
-                                                    <div className="flex items-center text-gray-600 text-sm">
-                                                        <Phone className="w-4 h-4 mr-2" />
+                                                    <div className="flex items-center text-slate-300 text-sm">
+                                                        <Phone className="w-4 h-4 mr-2 flex-shrink-0" />
                                                         {business.phoneNumber}
                                                     </div>
-                                                    <div className="flex items-center text-gray-600 text-sm">
-                                                        <MapPin className="w-4 h-4 mr-2" />
+                                                    <div className="flex items-center text-slate-300 text-sm">
+                                                        <MapPin className="w-4 h-4 mr-2 flex-shrink-0" />
                                                         {business.address}, {business.country}
                                                     </div>
                                                 </div>
                                             </div>
                                         </div>
-                                        <div className="flex items-center text-gray-600 bg-gray-100 px-3 py-2 rounded">
+                                        <div className="flex items-center text-white bg-slate-500/30 px-4 py-2 rounded-xl">
                                             <Users className="w-4 h-4 mr-2" />
                                             <span className="text-sm font-medium">{business._count?.users || 0} employees</span>
                                         </div>
@@ -493,32 +496,32 @@ function Business({ user, setUser, setSelectedBusiness }) {
                                 </div>
 
                                 {showActionMenu === business.id && (
-                                    <div className="border-t-2 border-black bg-gray-50 p-4">
+                                    <div className="border-t border-slate-500/30 bg-slate-700/30 backdrop-blur-md p-5">
                                         <div className="flex gap-3 flex-wrap">
                                             <button
                                                 onClick={() => handleManageEmployees(business)}
-                                                className="action-button flex-1 min-w-[180px] px-4 py-3 bg-blue-500 text-white font-medium hover:bg-blue-600 transition rounded flex items-center justify-center gap-2"
+                                                className="action-button flex-1 min-w-[180px] px-4 py-3 bg-blue-900 hover:bg-blue-800 text-white font-semibold transition rounded-lg flex items-center justify-center gap-2"
                                             >
                                                 <UserPlus className="w-5 h-5" />
                                                 Manage Employees
                                             </button>
                                             <button
                                                 onClick={() => handleManagePlaces(business)}
-                                                className="action-button px-4 py-3 bg-indigo-500 text-white font-medium hover:bg-indigo-600 transition rounded flex items-center gap-2"
+                                                className="action-button px-4 py-3 bg-gray-800 hover:bg-gray-700 text-white font-semibold transition rounded-lg flex items-center gap-2"
                                             >
                                                 <Table2 className="w-4 h-4" />
                                                 Places
                                             </button>
                                             <button
                                                 onClick={() => handleEditBusiness(business)}
-                                                className="action-button px-4 py-3 bg-gray-600 text-white font-medium hover:bg-gray-700 transition rounded"
+                                                className="action-button px-4 py-3 bg-slate-500 hover:bg-slate-600 text-white font-semibold transition rounded-lg"
                                             >
                                                 Edit
                                             </button>
                                             {user.role === 'SUPER_ADMIN' && (
                                                 <button
                                                     onClick={() => handleTransferClick(business)}
-                                                    className="action-button px-4 py-3 bg-purple-500 text-white font-medium hover:bg-purple-600 transition rounded flex items-center gap-2"
+                                                    className="action-button px-4 py-3 bg-purple-900 hover:bg-purple-800 text-white font-semibold transition rounded-lg flex items-center gap-2"
                                                 >
                                                     <RefreshCw className="w-4 h-4" />
                                                     Transfer
@@ -526,7 +529,7 @@ function Business({ user, setUser, setSelectedBusiness }) {
                                             )}
                                             <button
                                                 onClick={() => handleDeleteClick(business)}
-                                                className="action-button px-4 py-3 bg-red-500 text-white font-medium hover:bg-red-600 transition rounded"
+                                                className="action-button px-4 py-3 bg-red-800 hover:bg-red-700 text-white font-semibold transition rounded-lg"
                                             >
                                                 Delete
                                             </button>
@@ -539,308 +542,117 @@ function Business({ user, setUser, setSelectedBusiness }) {
                 )}
             </div>
 
-            {/* Edit/Create Modal */}
             {showModal && (
-                <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(180, 180, 180, 0.9)' }}>
-                    <div className="bg-gray-200 p-6 max-w-md w-full relative">
-                        <button 
-                            onClick={() => {
-                                setShowModal(false);
-                                setError('');
-                            }}
-                            className="mb-4 flex items-center text-gray-700 hover:text-gray-900"
-                            disabled={actionLoading}
-                        >
-                            <ArrowLeft className="w-5 h-5 mr-1" />
-                            Back
-                        </button>
-
-                        {error && (
-                            <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-3 py-2 text-sm">
-                                {error}
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30">
+                        <div className="p-6">
+                            <h2 className="text-2xl font-bold text-white mb-6">
+                                {editingBusiness ? 'Edit Business' : 'Create New Business'}
+                            </h2>
+                            {error && (
+                                <div className="mb-4 bg-red-500/20 border border-red-500/40 text-red-100 px-4 py-3 rounded-xl">
+                                    {error}
+                                </div>
+                            )}
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-200 mb-2">
+                                        Business Name
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="businessName"
+                                        value={formData.businessName}
+                                        onChange={handleInputChange}
+                                        className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-200 mb-2">
+                                        Country
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="country"
+                                        value={formData.country}
+                                        onChange={handleInputChange}
+                                        className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-200 mb-2">
+                                        Address
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="address"
+                                        value={formData.address}
+                                        onChange={handleInputChange}
+                                        className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-200 mb-2">
+                                        Email
+                                    </label>
+                                    <input
+                                        type="email"
+                                        name="businessEmail"
+                                        value={formData.businessEmail}
+                                        onChange={handleInputChange}
+                                        className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-200 mb-2">
+                                        Phone Number
+                                    </label>
+                                    <input
+                                        type="tel"
+                                        name="phoneNumber"
+                                        value={formData.phoneNumber}
+                                        onChange={handleInputChange}
+                                        className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400"
+                                    />
+                                </div>
                             </div>
-                        )}
-
-                        <div className="flex justify-center mb-6">
-                            <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center">
-                                <Building2 className="w-12 h-12 text-gray-400" />
-                            </div>
-                        </div>
-
-                        <div className="space-y-3 mb-6">
-                            <input
-                                type="text"
-                                name="businessName"
-                                value={formData.businessName}
-                                onChange={handleInputChange}
-                                placeholder="Business Name"
-                                required
-                                disabled={actionLoading}
-                                className="w-full px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
-                            />
-                            <input
-                                type="email"
-                                name="businessEmail"
-                                value={formData.businessEmail}
-                                onChange={handleInputChange}
-                                placeholder="Business Email"
-                                required
-                                disabled={actionLoading}
-                                className="w-full px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
-                            />
-                            <input
-                                type="tel"
-                                name="phoneNumber"
-                                value={formData.phoneNumber}
-                                onChange={handleInputChange}
-                                placeholder="Phone Number"
-                                required
-                                disabled={actionLoading}
-                                className="w-full px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
-                            />
-                            <input
-                                type="text"
-                                name="address"
-                                value={formData.address}
-                                onChange={handleInputChange}
-                                placeholder="Address"
-                                required
-                                disabled={actionLoading}
-                                className="w-full px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
-                            />
-                            <input
-                                type="text"
-                                name="country"
-                                value={formData.country}
-                                onChange={handleInputChange}
-                                placeholder="Country"
-                                required
-                                disabled={actionLoading}
-                                className="w-full px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
-                            />
-                        </div>
-
-                        <div className="flex gap-3">
-                            <button 
-                                onClick={handleSave}
-                                disabled={actionLoading}
-                                className="ml-auto px-6 py-2 bg-green-500 text-white font-medium hover:bg-green-600 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {actionLoading ? 'Saving...' : (editingBusiness ? 'Update' : 'Create')}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Places Management Modal */}
-            {showPlacesModal && managingPlacesBusiness && (
-                <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(180, 180, 180, 0.9)' }}>
-                    <div className="bg-gray-200 p-6 max-w-2xl w-full relative max-h-[90vh] overflow-y-auto">
-                        <button 
-                            onClick={() => {
-                                setShowPlacesModal(false);
-                                setError('');
-                                setManagingPlacesBusiness(null);
-                                setPlaces([]);
-                            }}
-                            className="mb-4 flex items-center text-gray-700 hover:text-gray-900"
-                            disabled={actionLoading}
-                        >
-                            <ArrowLeft className="w-5 h-5 mr-1" />
-                            Back
-                        </button>
-
-                        {error && (
-                            <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-3 py-2 text-sm">
-                                {error}
-                            </div>
-                        )}
-
-                        <div className="flex justify-center mb-6">
-                            <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center">
-                                <Table2 className="w-12 h-12 text-indigo-500" />
-                            </div>
-                        </div>
-
-                        <h2 className="text-xl font-semibold text-center mb-2">Manage Places</h2>
-                        <p className="text-center text-gray-600 mb-6">
-                            <strong>{managingPlacesBusiness.name}</strong>
-                        </p>
-
-                        {/* Add New Place */}
-                        <div className="bg-white border-2 border-black p-4 mb-6">
-                            <h3 className="font-semibold mb-3">Add New Place</h3>
-                            <div className="flex gap-3">
-                                <input
-                                    type="text"
-                                    value={newPlace.placeName}
-                                    onChange={(e) => setNewPlace({ ...newPlace, placeName: e.target.value })}
-                                    placeholder="Place Name (e.g., Table 1)"
-                                    disabled={actionLoading}
-                                    className="flex-1 px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
-                                />
-                                <select
-                                    value={newPlace.type}
-                                    onChange={(e) => setNewPlace({ ...newPlace, type: e.target.value })}
-                                    disabled={actionLoading}
-                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
-                                >
-                                    <option value="TABLE">Table</option>
-                                    <option value="SEAT">Seat</option>
-                                    <option value="ROOM">Room</option>
-                                </select>
+                            <div className="flex gap-3 mt-6">
                                 <button
-                                    onClick={handleAddPlace}
-                                    disabled={actionLoading || !newPlace.placeName.trim()}
-                                    className="px-4 py-2 bg-green-500 text-white font-medium hover:bg-green-600 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                                    onClick={() => setShowModal(false)}
+                                    className="flex-1 px-4 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500"
+                                    disabled={actionLoading}
                                 >
-                                    <Plus className="w-4 h-4" />
-                                    Add
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={handleSave}
+                                    className="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition"
+                                    disabled={actionLoading}
+                                >
+                                    {actionLoading ? 'Saving...' : 'Save'}
                                 </button>
                             </div>
                         </div>
-
-                        {/* Places List */}
-                        <div className="bg-white border-2 border-black p-4">
-                            <h3 className="font-semibold mb-3">Existing Places ({places.length})</h3>
-                            
-                            {placesLoading ? (
-                                <div className="text-center py-6 text-gray-500">Loading places...</div>
-                            ) : places.length === 0 ? (
-                                <div className="text-center py-6 text-gray-500">No places yet. Add your first one above!</div>
-                            ) : (
-                                <div className="space-y-2 max-h-96 overflow-y-auto">
-                                    {places.map((place) => (
-                                        <div 
-                                            key={place.id}
-                                            className="flex items-center justify-between p-3 bg-gray-50 border border-gray-300 hover:bg-gray-100 transition"
-                                        >
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center">
-                                                    <Table2 className="w-5 h-5 text-indigo-600" />
-                                                </div>
-                                                <div>
-                                                    <p className="font-medium">{place.placeName}</p>
-                                                    <p className="text-sm text-gray-600">{getPlaceTypeLabel(place.type)}</p>
-                                                </div>
-                                            </div>
-                                            <button
-                                                onClick={() => handleDeletePlace(place.id)}
-                                                disabled={actionLoading}
-                                                className="p-2 text-red-600 hover:bg-red-50 rounded transition disabled:opacity-50"
-                                                title="Delete place"
-                                            >
-                                                <Trash2 className="w-5 h-5" />
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
                     </div>
                 </div>
             )}
 
-            {/* Transfer Ownership Modal */}
-            {showTransferModal && transferringBusiness && (
-                <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(180, 180, 180, 0.9)' }}>
-                    <div className="bg-gray-200 p-6 max-w-md w-full relative">
-                        <button 
-                            onClick={() => {
-                                setShowTransferModal(false);
-                                setError('');
-                                setTransferringBusiness(null);
-                                setSelectedNewOwner('');
-                            }}
-                            className="mb-4 flex items-center text-gray-700 hover:text-gray-900"
-                            disabled={actionLoading}
-                        >
-                            <ArrowLeft className="w-5 h-5 mr-1" />
-                            Back
-                        </button>
-
-                        {error && (
-                            <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-3 py-2 text-sm">
-                                {error}
-                            </div>
-                        )}
-
-                        <div className="flex justify-center mb-6">
-                            <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center">
-                                <RefreshCw className="w-12 h-12 text-purple-500" />
-                            </div>
-                        </div>
-
-                        <h2 className="text-xl font-semibold text-center mb-2">Transfer Ownership</h2>
-                        <p className="text-center text-gray-600 mb-6">
-                            Transfer <strong>{transferringBusiness.name}</strong> to a new owner
-                        </p>
-
-                        <div className="mb-6">
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                                Select New Owner (Business Admin)
-                            </label>
-                            <select
-                                value={selectedNewOwner}
-                                onChange={(e) => setSelectedNewOwner(e.target.value)}
-                                disabled={actionLoading}
-                                className="w-full px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
-                            >
-                                <option value="">Select a Business Admin...</option>
-                                {getEligibleAdmins().map((admin) => (
-                                    <option key={admin.id} value={admin.id}>
-                                        {admin.name} {admin.surname} ({admin.email})
-                                    </option>
-                                ))}
-                            </select>
-                            {getEligibleAdmins().length === 0 && (
-                                <p className="mt-2 text-sm text-red-600">
-                                    No other business admins available for transfer.
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="flex gap-3">
-                            <button 
-                                onClick={handleTransferOwnership}
-                                disabled={actionLoading || !selectedNewOwner}
-                                className="w-full px-6 py-2 bg-purple-500 text-white font-medium hover:bg-purple-600 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {actionLoading ? 'Transferring...' : 'Transfer Ownership'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Confirmation Dialog */}
+            {/* Confirm Dialog */}
             {showConfirmDialog && confirmAction && (
-                <div className="fixed inset-0 flex items-center justify-center p-4 z-[60]" style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}>
-                    <div className="bg-white rounded-lg p-6 max-w-md w-full shadow-xl">
-                        <div className="flex items-center mb-4">
-                            <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center mr-4">
-                                <AlertCircle className="w-6 h-6 text-orange-600" />
-                            </div>
-                            <h3 className="text-xl font-semibold text-gray-900">
-                                {confirmAction.title}
-                            </h3>
-                        </div>
-                        
-                        <p className="text-gray-600 mb-6 ml-16">
-                            {confirmAction.message}
-                        </p>
-                        
-                        <div className="flex justify-end gap-3">
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30 p-6">
+                        <h2 className="text-2xl font-bold text-white mb-4">{confirmAction.title}</h2>
+                        <p className="text-slate-200 mb-6">{confirmAction.message}</p>
+                        <div className="flex gap-3">
                             <button
                                 onClick={() => setShowConfirmDialog(false)}
-                                className="px-5 py-2 border-2 border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition rounded"
+                                className="flex-1 px-4 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500"
                             >
                                 Cancel
                             </button>
                             <button
                                 onClick={confirmAction.onConfirm}
-                                className="px-5 py-2 font-medium text-white transition rounded bg-red-500 hover:bg-red-600"
+                                className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition"
                             >
                                 {confirmAction.confirmText}
                             </button>
@@ -849,19 +661,148 @@ function Business({ user, setUser, setSelectedBusiness }) {
                 </div>
             )}
 
+            {/* Transfer Modal */}
+            {showTransferModal && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30 p-6">
+                        <h2 className="text-2xl font-bold text-white mb-4">Transfer Ownership</h2>
+                        {error && (
+                            <div className="mb-4 bg-red-500/20 border border-red-500/40 text-red-100 px-4 py-3 rounded-xl">
+                                {error}
+                            </div>
+                        )}
+                        <p className="text-slate-200 mb-4">
+                            Select new owner for {transferringBusiness?.name}
+                        </p>
+                        <select
+                            value={selectedNewOwner}
+                            onChange={(e) => setSelectedNewOwner(e.target.value)}
+                            className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white mb-6 focus:outline-none focus:border-slate-400"
+                        >
+                            <option value="">Select an admin...</option>
+                            {getEligibleAdmins().map(admin => (
+                                <option key={admin.id} value={admin.id}>
+                                    {admin.name} {admin.surname} ({admin.email})
+                                </option>
+                            ))}
+                        </select>
+                        <div className="flex gap-3">
+                            <button
+                                onClick={() => setShowTransferModal(false)}
+                                className="flex-1 px-4 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500"
+                                disabled={actionLoading}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleTransferOwnership}
+                                className="flex-1 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition"
+                                disabled={!selectedNewOwner || actionLoading}
+                            >
+                                {actionLoading ? 'Transferring...' : 'Transfer'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Places Modal */}
+            {showPlacesModal && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-2xl w-full border border-slate-500/30 p-6 max-h-[80vh] overflow-y-auto">
+                        <h2 className="text-2xl font-bold text-white mb-4">
+                            Manage Places - {managingPlacesBusiness?.name}
+                        </h2>
+                        {error && (
+                            <div className="mb-4 bg-red-500/20 border border-red-500/40 text-red-100 px-4 py-3 rounded-xl">
+                                {error}
+                            </div>
+                        )}
+                        
+                        <div className="mb-6 p-4 bg-slate-700/50 rounded-xl border border-slate-500/30">
+                            <h3 className="text-lg font-semibold text-white mb-4">Add New Place</h3>
+                            <div className="flex gap-3">
+                                <input
+                                    type="text"
+                                    placeholder="Place name"
+                                    value={newPlace.placeName}
+                                    onChange={(e) => setNewPlace({...newPlace, placeName: e.target.value})}
+                                    className="flex-1 px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400"
+                                />
+                                <select
+                                    value={newPlace.type}
+                                    onChange={(e) => setNewPlace({...newPlace, type: e.target.value})}
+                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400"
+                                >
+                                    <option value="TABLE">Table</option>
+                                    <option value="SEAT">Seat</option>
+                                    <option value="ROOM">Room</option>
+                                </select>
+                                <button
+                                    onClick={handleAddPlace}
+                                    disabled={actionLoading}
+                                    className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg transition flex items-center gap-2 disabled:opacity-50"
+                                >
+                                    <Plus className="w-4 h-4" />
+                                    Add
+                                </button>
+                            </div>
+                        </div>
+
+                        {placesLoading ? (
+                            <div className="text-center py-8">
+                                <p className="text-slate-300">Loading places...</p>
+                            </div>
+                        ) : places.length === 0 ? (
+                            <div className="text-center py-8 text-slate-300">
+                                No places added yet
+                            </div>
+                        ) : (
+                            <div className="space-y-2">
+                                {places.map(place => (
+                                    <div key={place.id} className="flex items-center justify-between p-4 bg-slate-700/50 rounded-lg border border-slate-500/30">
+                                        <div className="flex items-center gap-3">
+                                            <Table2 className="w-5 h-5 text-slate-300" />
+                                            <div>
+                                                <p className="text-white font-medium">{place.name}</p>
+                                                <p className="text-sm text-slate-400">{getPlaceTypeLabel(place.type)}</p>
+                                            </div>
+                                        </div>
+                                        <button
+                                            onClick={() => handleDeletePlace(place.id)}
+                                            disabled={actionLoading}
+                                            className="p-2 text-red-400 hover:text-red-300 hover:bg-red-500/20 rounded-lg transition disabled:opacity-50"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        <button
+                            onClick={() => setShowPlacesModal(false)}
+                            className="w-full mt-6 px-4 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500"
+                        >
+                            Close
+                        </button>
+                    </div>
+                </div>
+            )}
+
             {/* Success Popup */}
             {showSuccessPopup && (
                 <div className="fixed top-4 right-4 z-[70] animate-slide-in">
-                    <div className="bg-white rounded-lg shadow-lg border-2 border-green-500 p-4 flex items-center gap-3 min-w-[300px]">
-                        <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
-                            <CheckCircle className="w-6 h-6 text-green-600" />
+                    <div className="bg-slate-700/95 backdrop-blur-md rounded-xl shadow-lg border border-green-500/40 p-4 flex items-center gap-3 min-w-[300px]">
+                        <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0 border border-green-400/30">
+                            <CheckCircle className="w-6 h-6 text-green-300" />
                         </div>
-                        <p className="text-gray-800 font-medium flex-1">
+                        <p className="text-white font-medium flex-1">
                             {successMessage}
                         </p>
                         <button
                             onClick={() => setShowSuccessPopup(false)}
-                            className="text-gray-400 hover:text-gray-600 transition"
+                            className="text-slate-400 hover:text-slate-200 transition"
                         >
                             <X className="w-5 h-5" />
                         </button>

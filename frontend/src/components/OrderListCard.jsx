@@ -24,24 +24,28 @@ export function OrderListCard({ order, onClick }) {
   return (
     <div
       onClick={() => onClick(order.id)}
-      className="mx-4 my-2 border border-black p-4 flex justify-between items-center cursor-pointer hover:bg-gray-100 transition"
+      className="bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 hover:border-slate-400/30 rounded-2xl p-6 cursor-pointer hover:bg-slate-600/20 transition"
     >
-      <div>
-        <div className="font-semibold">{order.tableName}</div>
-        {order.user && 
-          <div className="text-sm text-gray-500">Handled by: {order.user.name} {order.user.surname}</div>
-        }
-        <div className="flex items-center text-sm text-gray-500 mt-1">
-          <span className="mr-1">⏱</span>
-          <span>{timeAgo}</span>
+      <div className="flex justify-between items-start">
+        <div>
+          <h3 className="text-xl font-semibold text-white mb-1">{order.tableName}</h3>
+          {order.user && 
+            <p className="text-sm text-slate-300 mb-1">
+              Handled by: {order.user.name} {order.user.surname}
+            </p>
+          }
+          <p className="flex items-center text-sm text-slate-400">
+            <span className="mr-1">⏱</span>
+            <span>{timeAgo}</span>
+          </p>
         </div>
-      </div>
 
-      <div className="flex flex-col items-end">
-        {order.status &&
-          <span className="text-sm text-gray-500">Status: {order.status}</span>
-        }
-        <span className="font-semibold">{order.total.toFixed(2)}€</span>
+        <div className="text-right">
+          {order.status &&
+            <span className="text-sm text-slate-300 block mb-1">Status: {order.status}</span>
+          }
+          <p className="text-2xl font-bold text-white">{order.total.toFixed(2)} €</p>
+        </div>
       </div>
     </div>
   );
