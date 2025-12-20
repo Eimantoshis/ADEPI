@@ -71,7 +71,7 @@ const getStatusConfig = (status) => {
   }
 };
 
-function ClosedOrdersPage() {
+function ClosedOrdersPage({ user }) {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -80,6 +80,7 @@ function ClosedOrdersPage() {
     const [confirmAction, setConfirmAction] = useState(null);
     const [showConfirmDialog, setShowConfirmDialog] = useState(false);
     const [showNoRefundDialog, setShowNoRefundDialog] = useState(false);
+    const [showNoRefundBusinessAdminDialog, setShowNoRefundBusinessAdminDialog] = useState(false);
 
     const [selectedOrder, setSelectedOrder] = useState(null);
 
@@ -91,7 +92,10 @@ function ClosedOrdersPage() {
     };
 
     useEffect(() => {
-        if(selectedOrder && selectedOrder.status === "PAID") {
+        if (selectedOrder && user?.role === "BUSINESS_ADMIN") {
+            setShowNoRefundBusinessAdminDialog(true);
+        }
+        else if(selectedOrder && selectedOrder.status === "PAID") {
             setConfirmAction({
                 type: 'refund',
                 title: 'Refund Order',
@@ -338,6 +342,38 @@ function ClosedOrdersPage() {
                                     onClick={() => {
                                         setSelectedOrder(null);
                                         setShowNoRefundDialog(false);
+                                    }}
+                                    className="px-5 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500"
+                                >
+                                    Ok
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* No Refund for Business Owner Dialog */}
+                {showNoRefundBusinessAdminDialog && user?.role === "BUSINESS_ADMIN" && (
+                    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
+                        <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30 p-6">
+                            <div className="flex items-center mb-4">
+                                <div className="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center mr-4 border border-orange-400/30">
+                                    <AlertCircle className="w-6 h-6 text-orange-300" />
+                                </div>
+                                <h3 className="text-xl font-semibold text-white">
+                                    Order {capitalizeFirst(selectedOrder.status)}
+                                </h3>
+                            </div>
+                            
+                            <p className="text-slate-200 mb-6 ml-16">
+                                Orders cannot be refunded or manipulated by the business owner.
+                            </p>
+                            
+                            <div className="flex justify-end">
+                                <button
+                                    onClick={() => {
+                                        setSelectedOrder(null);
+                                        setShowNoRefundBusinessAdminDialog(false);
                                     }}
                                     className="px-5 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500"
                                 >
