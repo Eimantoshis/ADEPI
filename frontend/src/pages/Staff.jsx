@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { User, ArrowLeft, AlertCircle, CheckCircle, X, Building2 } from 'lucide-react';
-import { BackButton } from '../components/BackButton';
 import { useNavigate } from 'react-router-dom';
 
 function Staff({ user, selectedBusiness, setSelectedBusiness }) {
@@ -287,7 +286,6 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
 
     const getAvailableRoles = () => {
         if (selectedBusiness) {
-            // When managing a specific business, only offer Manager and Worker
             return ['MANAGER', 'WORKER'];
         } else if (user.role === 'SUPER_ADMIN') {
             return ['BUSINESS_ADMIN', 'MANAGER', 'WORKER'];
@@ -310,6 +308,7 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
         }
         return user.role === 'SUPER_ADMIN' ? 'Create New Owner' : 'Create New Employee';
     };
+
     const handleBack = () => {
         if (selectedBusiness && setSelectedBusiness) {
             setSelectedBusiness(null);
@@ -320,29 +319,32 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
     };
 
     return (
-        <div className="min-h-screen bg-gray-50 p-8">
-            <div className="max-w-4xl mx-auto mb-8">
-                <BackButton
+        <div className="min-h-screen bg-gradient-to-br from-slate-700 to-slate-900">
+            <div className="max-w-6xl mx-auto px-8 py-6">
+                <button
                     onClick={handleBack}
-                    className="flex items-center text-gray-700 hover:text-gray-900 mb-6"
+                    className="flex items-center text-slate-300 hover:text-white mb-6 transition-colors"
                 >
-                    Back
-                </BackButton>
+                    <ArrowLeft className="w-5 h-5 mr-2" />
+                    Back to {selectedBusiness ? 'Business' : 'Dashboard'}
+                </button>
 
                 {error && !showModal && (
-                    <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+                    <div className="mb-6 bg-red-500/20 backdrop-blur-md border border-red-500/40 text-red-100 px-4 py-3 rounded-xl">
                         {error}
                     </div>
                 )}
                 
-                <div className="flex justify-between items-center mb-8">
-                    <div className="flex items-center space-x-8">
-                        <h1 className="text-2xl font-semibold">{getPageTitle()}</h1>
-                        <span className="text-gray-600">Total: {employees.length}</span>
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+                    <div>
+                        <h1 className="text-3xl font-bold text-white mb-1">{getPageTitle()}</h1>
+                        <p className="text-sm text-slate-300">
+                            Total: {employees.length} {employees.length === 1 ? 'employee' : 'employees'}
+                        </p>
                     </div>
                     <button 
                         onClick={handleCreateNew}
-                        className="px-6 py-2 border-2 border-black rounded-full hover:bg-gray-100 transition font-medium"
+                        className="px-6 py-2.5 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition-all"
                     >
                         {getButtonText()}
                     </button>
@@ -350,11 +352,12 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
 
                 {loading ? (
                     <div className="text-center py-12">
-                        <p className="text-gray-500">Loading...</p>
+                        <p className="text-slate-300">Loading employees...</p>
                     </div>
                 ) : employees.length === 0 ? (
-                    <div className="text-center py-12 bg-white border-2 border-gray-300">
-                        <p className="text-gray-500">No employees yet. Create your first one!</p>
+                    <div className="text-center py-16 bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 rounded-2xl">
+                        <User className="w-16 h-16 text-slate-400 mx-auto mb-4" />
+                        <p className="text-slate-300 text-lg">No employees yet. Create your first one!</p>
                     </div>
                 ) : (
                     <div className="space-y-4">
@@ -362,26 +365,25 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
                             <div 
                                 key={employee.id}
                                 onClick={() => handleEmployeeClick(employee)}
-                                className="bg-white border-2 border-black p-6 cursor-pointer hover:bg-gray-50 transition"
+                                className="bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 hover:border-slate-400/30 rounded-2xl p-6 cursor-pointer hover:bg-slate-600/20 transition"
                             >
-                                <div className="flex justify-between items-start">
+                                <div className="flex flex-col md:flex-row justify-between items-start gap-4">
                                     <div className="flex items-start space-x-4 flex-1">
-                                        <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center flex-shrink-0">
-                                            <User className="w-6 h-6 text-gray-600" />
+                                        <div className="w-12 h-12 rounded-2xl bg-slate-500/30 flex items-center justify-center flex-shrink-0">
+                                            <User className="w-7 h-7 text-white opacity-90" />
                                         </div>
                                         <div className="flex-1 min-w-0">
-                                            <h3 className="font-semibold text-lg mb-1">
+                                            <h3 className="font-semibold text-xl mb-1 text-white">
                                                 {employee.name} {employee.surname}
                                             </h3>
-                                            <p className="text-gray-500 text-sm mb-2">{employee.email}</p>
+                                            <p className="text-slate-300 text-sm mb-2">{employee.email}</p>
                                             
-                                            {/* Business Admin - Show owned businesses */}
                                             {employee.role === 'BUSINESS_ADMIN' && employee.ownedBusinesses && employee.ownedBusinesses.length > 0 && (
                                                 <div className="flex flex-wrap gap-2 mt-2">
                                                     {employee.ownedBusinesses.map((business) => (
                                                         <div 
                                                             key={business.id}
-                                                            className="inline-flex items-center bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-medium"
+                                                            className="inline-flex items-center bg-blue-500/20 text-blue-300 px-3 py-1 rounded-full text-xs font-medium border border-blue-400/30"
                                                         >
                                                             <Building2 className="w-3 h-3 mr-1" />
                                                             {business.name}
@@ -390,28 +392,26 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
                                                 </div>
                                             )}
                                             
-                                            {/* Manager/Worker - Show employer business */}
                                             {(employee.role === 'MANAGER' || employee.role === 'WORKER') && employee.employerBusiness && (
-                                                <div className="inline-flex items-center bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-xs font-medium mt-2">
+                                                <div className="inline-flex items-center bg-slate-500/30 text-slate-200 px-3 py-1 rounded-full text-xs font-medium mt-2">
                                                     <Building2 className="w-3 h-3 mr-1" />
                                                     {employee.employerBusiness.name}
                                                 </div>
                                             )}
                                         </div>
                                     </div>
-                                    <div className="text-right ml-4 flex-shrink-0">
-                                        <span className="text-gray-700 font-medium">
+                                    <div className="text-right md:ml-4 flex-shrink-0">
+                                        <span className="text-white font-semibold">
                                             {getRoleLabel(employee.role)}
                                         </span>
                                         {employee.salary && (
-                                            <p className="text-gray-500 text-sm mt-1">
+                                            <p className="text-slate-300 text-sm mt-1">
                                                 ${parseFloat(employee.salary).toLocaleString()}
                                             </p>
                                         )}
                                         {selectedBusiness && employee.role === 'WORKER' && (
-                                            <p className="text-green-600 text-sm mt-1 font-medium">
-                                                Tips this month: €
-                                                {(monthlyTips[employee.id] ?? 0).toFixed(2)}
+                                            <p className="text-green-400 text-sm mt-1 font-medium">
+                                                Tips this month: €{(monthlyTips[employee.id] ?? 0).toFixed(2)}
                                             </p>
                                         )}
                                     </div>
@@ -424,33 +424,25 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
 
             {/* Edit/Create Modal */}
             {showModal && (
-                <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(180, 180, 180, 0.9)' }}>
-                    <div className="bg-gray-200 p-6 max-w-md w-full relative">
-                        <button 
-                            onClick={() => {
-                                setShowModal(false);
-                                setError('');
-                            }}
-                            className="mb-4 flex items-center text-gray-700 hover:text-gray-900"
-                            disabled={actionLoading}
-                        >
-                            <ArrowLeft className="w-5 h-5 mr-1" />
-                            Back
-                        </button>
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30 p-6">
+                        <h2 className="text-2xl font-bold text-white mb-6">
+                            {editingEmployee ? 'Edit Employee' : 'Create New Employee'}
+                        </h2>
 
                         {error && (
-                            <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-3 py-2 text-sm">
+                            <div className="mb-4 bg-red-500/20 border border-red-500/40 text-red-100 px-4 py-3 rounded-xl">
                                 {error}
                             </div>
                         )}
 
                         <div className="flex justify-center mb-6">
-                            <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center">
-                                <User className="w-12 h-12 text-gray-400" />
+                            <div className="w-20 h-20 rounded-full bg-slate-500/30 flex items-center justify-center">
+                                <User className="w-10 h-10 text-white opacity-90" />
                             </div>
                         </div>
 
-                        <div className="space-y-3 mb-6">
+                        <div className="space-y-4 mb-6">
                             <div className="grid grid-cols-2 gap-3">
                                 <input
                                     type="text"
@@ -460,7 +452,7 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
                                     placeholder="Name"
                                     required
                                     disabled={actionLoading}
-                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
+                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                 />
                                 <input
                                     type="text"
@@ -470,7 +462,7 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
                                     placeholder="Surname"
                                     required
                                     disabled={actionLoading}
-                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
+                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                 />
                             </div>
                             <div className="grid grid-cols-2 gap-3">
@@ -486,7 +478,7 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
                                     }}
                                     placeholder="Salary (optional)"
                                     disabled={actionLoading}
-                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
+                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                 />
                                 <select
                                     name="role"
@@ -494,7 +486,7 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
                                     onChange={handleInputChange}
                                     required
                                     disabled={actionLoading}
-                                    className="px-3 py-2 border-2 border-black bg-white disabled:bg-gray-300 disabled:text-gray-600 focus:outline-none focus:border-gray-600"
+                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                 >
                                     <option value="">Select Role</option>
                                     {getAvailableRoles().map(role => (
@@ -512,13 +504,13 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
                                 placeholder="Email"
                                 required
                                 disabled={actionLoading}
-                                className="w-full px-3 py-2 border-2 border-black bg-white disabled:bg-gray-300 disabled:text-gray-600 focus:outline-none focus:border-gray-600"
+                                className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
                             />
                             {!editingEmployee && (
-                                <p className="text-xs text-gray-600 mt-2">
+                                <p className="text-xs text-slate-300 mt-2">
                                     * User will set their password on first login
                                     {selectedBusiness && (
-                                        <span className="block mt-1 text-blue-600">
+                                        <span className="block mt-1 text-blue-300">
                                             * Will be assigned to {selectedBusiness.name}
                                         </span>
                                     )}
@@ -526,29 +518,39 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
                             )}
                         </div>
 
-                        <div className="flex gap-3">
+                        <div className="flex flex-wrap gap-3">
+                            <button 
+                                onClick={() => {
+                                    setShowModal(false);
+                                    setError('');
+                                }}
+                                disabled={actionLoading}
+                                className="px-4 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500 disabled:opacity-50"
+                            >
+                                Cancel
+                            </button>
                             {editingEmployee && (
-                                <button 
-                                    onClick={handleDeleteClick}
-                                    disabled={actionLoading}
-                                    className="px-5 py-2 bg-red-500 text-white font-medium hover:bg-red-600 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                                >
-                                    {actionLoading ? 'Deleting...' : 'Delete'}
-                                </button>
-                            )}
-                            {editingEmployee && (
-                                <button 
-                                    onClick={handleResetPasswordClick}
-                                    disabled={actionLoading}
-                                    className="px-4 py-2 bg-gray-400 text-white font-medium hover:bg-gray-500 transition whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
-                                >
-                                    Reset Password
-                                </button>
+                                <>
+                                    <button 
+                                        onClick={handleDeleteClick}
+                                        disabled={actionLoading}
+                                        className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition disabled:opacity-50"
+                                    >
+                                        Delete
+                                    </button>
+                                    <button 
+                                        onClick={handleResetPasswordClick}
+                                        disabled={actionLoading}
+                                        className="px-3 py-2 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-lg transition whitespace-nowrap disabled:opacity-50 text-sm"
+                                    >
+                                        Reset Password
+                                    </button>
+                                </>
                             )}
                             <button 
                                 onClick={handleSave}
                                 disabled={actionLoading}
-                                className="ml-auto px-6 py-2 bg-green-500 text-white font-medium hover:bg-green-600 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="flex-1 min-w-[100px] px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg transition disabled:opacity-50"
                             >
                                 {actionLoading ? 'Saving...' : (editingEmployee ? 'Update' : 'Create')}
                             </button>
@@ -559,34 +561,34 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
 
             {/* Confirmation Dialog */}
             {showConfirmDialog && confirmAction && (
-                <div className="fixed inset-0 flex items-center justify-center p-4 z-[60]" style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}>
-                    <div className="bg-white rounded-lg p-6 max-w-md w-full shadow-xl">
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
+                    <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30 p-6">
                         <div className="flex items-center mb-4">
-                            <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center mr-4">
-                                <AlertCircle className="w-6 h-6 text-orange-600" />
+                            <div className="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center mr-4 border border-orange-400/30">
+                                <AlertCircle className="w-6 h-6 text-orange-300" />
                             </div>
-                            <h3 className="text-xl font-semibold text-gray-900">
+                            <h3 className="text-xl font-semibold text-white">
                                 {confirmAction.title}
                             </h3>
                         </div>
                         
-                        <p className="text-gray-600 mb-6 ml-16">
+                        <p className="text-slate-200 mb-6 ml-16">
                             {confirmAction.message}
                         </p>
                         
                         <div className="flex justify-end gap-3">
                             <button
                                 onClick={() => setShowConfirmDialog(false)}
-                                className="px-5 py-2 border-2 border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition rounded"
+                                className="px-5 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500"
                             >
                                 Cancel
                             </button>
                             <button
                                 onClick={confirmAction.onConfirm}
-                                className={`px-5 py-2 font-medium text-white transition rounded ${
+                                className={`px-5 py-2 font-semibold text-white transition rounded-lg ${
                                     confirmAction.type === 'delete' 
-                                        ? 'bg-red-500 hover:bg-red-600' 
-                                        : 'bg-orange-500 hover:bg-orange-600'
+                                        ? 'bg-red-600 hover:bg-red-700' 
+                                        : 'bg-orange-600 hover:bg-orange-700'
                                 }`}
                             >
                                 {confirmAction.confirmText}
@@ -599,16 +601,16 @@ function Staff({ user, selectedBusiness, setSelectedBusiness }) {
             {/* Success Popup */}
             {showSuccessPopup && (
                 <div className="fixed top-4 right-4 z-[70] animate-slide-in">
-                    <div className="bg-white rounded-lg shadow-lg border-2 border-green-500 p-4 flex items-center gap-3 min-w-[300px]">
-                        <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
-                            <CheckCircle className="w-6 h-6 text-green-600" />
+                    <div className="bg-slate-700/95 backdrop-blur-md rounded-xl shadow-lg border border-green-500/40 p-4 flex items-center gap-3 min-w-[300px]">
+                        <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0 border border-green-400/30">
+                            <CheckCircle className="w-6 h-6 text-green-300" />
                         </div>
-                        <p className="text-gray-800 font-medium flex-1">
+                        <p className="text-white font-medium flex-1">
                             {successMessage}
                         </p>
                         <button
                             onClick={() => setShowSuccessPopup(false)}
-                            className="text-gray-400 hover:text-gray-600 transition"
+                            className="text-slate-400 hover:text-slate-200 transition"
                         >
                             <X className="w-5 h-5" />
                         </button>

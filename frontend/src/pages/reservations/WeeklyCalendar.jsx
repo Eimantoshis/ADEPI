@@ -7,143 +7,141 @@ function formatDate(d) {
 }
 
 export default function WeeklyCalendar({ businessId, onSelectReservation, onSelectEmptySlot, refreshKey }) {
-    const [currentWeekStart, setCurrentWeekStart] = useState(getMonday(new Date()));
-    const [reservations, setReservations] = useState([]);
-
-    useEffect(() => {
-        loadWeekReservations();
-    }, [currentWeekStart, refreshKey]);
-
-    async function loadWeekReservations() {
-        if (!businessId) return;
-        
-        const start = currentWeekStart.toISOString();
-        const weekEnd = new Date(addDays(currentWeekStart, 6));
-        weekEnd.setHours(23, 59, 59, 999);
-        const end = weekEnd.toISOString();
-
-        const data = await fetchReservationsByPeriod(
-            start,
-            end
-        );
-        setReservations(data);
-    }
-
-    function nextWeek() {
-        setCurrentWeekStart(addDays(currentWeekStart, 7));
-    }
-
-    function prevWeek() {
-        const newWeekStart = addDays(currentWeekStart, -7);
+        const [currentWeekStart, setCurrentWeekStart] = useState(getMonday(new Date()));
+        const [reservations, setReservations] = useState([]);
+    
+        useEffect(() => {
+            loadWeekReservations();
+        }, [currentWeekStart, refreshKey]);
+    
+        async function loadWeekReservations() {
+            if (!businessId) return;
+            
+            const start = currentWeekStart.toISOString();
+            const weekEnd = new Date(addDays(currentWeekStart, 6));
+            weekEnd.setHours(23, 59, 59, 999);
+            const end = weekEnd.toISOString();
+    
+            const data = await fetchReservationsByPeriod(start, end);
+            setReservations(data);
+        }
+    
+        function nextWeek() {
+            setCurrentWeekStart(addDays(currentWeekStart, 7));
+        }
+    
+        function prevWeek() {
+            const newWeekStart = addDays(currentWeekStart, -7);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const mondayOfCurrentWeek = getMonday(today);
+            
+            const newWeekEnd = addDays(newWeekStart, 6);
+            if (newWeekEnd >= today || newWeekStart >= mondayOfCurrentWeek) {
+                setCurrentWeekStart(newWeekStart);
+            }
+        }
+    
+        function getReservationsForDay(dayDate) {
+            return reservations.filter(r => {
+                const d = new Date(r.startTime);
+                return (
+                    d.getFullYear() === dayDate.getFullYear() &&
+                    d.getMonth() === dayDate.getMonth() &&
+                    d.getDate() === dayDate.getDate()
+                );
+            });
+        }
+    
+        function isPastDate(date) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const checkDate = new Date(date);
+            checkDate.setHours(0, 0, 0, 0);
+            return checkDate < today;
+        }
+    
+        const days = [...Array(7)].map((_, i) => addDays(currentWeekStart, i));
         const today = new Date();
         today.setHours(0, 0, 0, 0);
         const mondayOfCurrentWeek = getMonday(today);
         
-        // Allow going back if the new week overlaps with or comes after today
-        const newWeekEnd = addDays(newWeekStart, 6);
-        if (newWeekEnd >= today || newWeekStart >= mondayOfCurrentWeek) {
-            setCurrentWeekStart(newWeekStart);
-        }
-    }
-
-    function getReservationsForDay(dayDate) {
-        return reservations.filter(r => {
-            const d = new Date(r.startTime);
-            return (
-                d.getFullYear() === dayDate.getFullYear() &&
-                d.getMonth() === dayDate.getMonth() &&
-                d.getDate() === dayDate.getDate()
-            );
-        });
-    }
-
-    function isPastDate(date) {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const checkDate = new Date(date);
-        checkDate.setHours(0, 0, 0, 0);
-        return checkDate < today;
-    }
-
-    const days = [...Array(7)].map((_, i) => addDays(currentWeekStart, i));
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const mondayOfCurrentWeek = getMonday(today);
+        const previousWeekStart = addDays(currentWeekStart, -7);
+        const previousWeekEnd = addDays(previousWeekStart, 6);
+        const canGoPrevious = previousWeekEnd >= today || previousWeekStart >= mondayOfCurrentWeek;
     
-    // Allow previous if the previous week would have at least one future/current day
-    const previousWeekStart = addDays(currentWeekStart, -7);
-    const previousWeekEnd = addDays(previousWeekStart, 6);
-    const canGoPrevious = previousWeekEnd >= today || previousWeekStart >= mondayOfCurrentWeek;
-
-    return (
-        <div className="mb-6">
-            {/* Header with week navigation */}
-            <div className="flex justify-between items-center mb-4">
-                <button 
-                    className={`px-3 py-1 rounded ${
-                        canGoPrevious 
-                            ? 'bg-gray-300 hover:bg-gray-400' 
-                            : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                    }`}
-                    onClick={prevWeek}
-                    disabled={!canGoPrevious}
-                >
-                    ◀ Previous
-                </button>
-
-                <h2 className="text-xl font-bold">
-                    Week of {currentWeekStart.toISOString().substring(0, 10)}
-                </h2>
-
-                <button className="px-3 py-1 bg-gray-300 hover:bg-gray-400 rounded" onClick={nextWeek}>
-                    Next ▶
-                </button>
+        return (
+            <div className="mb-8">
+                <div className="flex justify-between items-center mb-4">
+                    <button 
+                        className={`px-4 py-2 rounded-lg font-semibold transition ${
+                            canGoPrevious 
+                                ? 'bg-slate-600 hover:bg-slate-700 text-white' 
+                                : 'bg-slate-600/30 text-slate-500 cursor-not-allowed'
+                        }`}
+                        onClick={prevWeek}
+                        disabled={!canGoPrevious}
+                    >
+                        ◀ Previous
+                    </button>
+    
+                    <h2 className="text-xl font-bold text-white">
+                        Week of {currentWeekStart.toISOString().substring(0, 10)}
+                    </h2>
+    
+                    <button 
+                        className="px-4 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition"
+                        onClick={nextWeek}
+                    >
+                        Next ▶
+                    </button>
+                </div>
+    
+                <div className="grid grid-cols-7 gap-3">
+                    {days.map((day, index) => {
+                        const dayReservations = getReservationsForDay(day);
+                        const isPast = isPastDate(day);
+    
+                        return (
+                            <div
+                                key={index}
+                                className={`bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 rounded-xl p-3 ${
+                                    isPast 
+                                        ? 'opacity-50 cursor-not-allowed' 
+                                        : 'cursor-pointer hover:border-slate-400/30 hover:bg-slate-600/20'
+                                } transition`}
+                                onClick={() => !isPast && onSelectEmptySlot(day)}
+                            >
+                                <h3 className="font-semibold text-white mb-2 text-center">
+                                    {day.toLocaleDateString("en-US", { weekday: "short" })}<br />
+                                    <span className="text-sm text-slate-300">
+                                        {day.toISOString().substring(0, 10)}
+                                    </span>
+                                </h3>
+    
+                                {dayReservations.length === 0 ? (
+                                    <p className="text-slate-400 text-sm text-center">No data</p>
+                                ) : (
+                                    dayReservations.map((res) => (
+                                        <div
+                                            key={res.id}
+                                            className="p-2 mb-1 bg-blue-500/20 border border-blue-400/30 text-blue-200 rounded-lg hover:bg-blue-500/30 transition text-sm"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                onSelectReservation(res);
+                                            }}
+                                        >
+                                            {formatTime(res.startTime)} — {res.name}
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
             </div>
-
-            {/* Week grid */}
-            <div className="grid grid-cols-7 gap-2">
-                {days.map((day, index) => {
-                    const dayReservations = getReservationsForDay(day);
-                    const isPast = isPastDate(day);
-
-                    return (
-                        <div
-                            key={index}
-                            className={`border rounded p-2 ${
-                                isPast 
-                                    ? 'bg-gray-100 cursor-not-allowed opacity-60' 
-                                    : 'cursor-pointer hover:bg-gray-50'
-                            }`}
-                            onClick={() => !isPast && onSelectEmptySlot(day)}
-                        >
-                            <h3 className="font-semibold mb-2">
-                                {day.toLocaleDateString("en-US", { weekday: "short" })}<br />
-                                {day.toISOString().substring(0, 10)}
-                            </h3>
-
-                            {dayReservations.length === 0 ? (
-                                <p className="text-gray-500 text-sm">No data</p>
-                            ) : (
-                                dayReservations.map((res) => (
-                                    <div
-                                        key={res.id}
-                                        className="p-1 mb-1 bg-blue-100 rounded hover:bg-blue-200"
-                                        onClick={(e) => {
-                                            e.stopPropagation(); // prevents triggering empty-slot click
-                                            onSelectReservation(res);
-                                        }}
-                                    >
-                                        {formatTime(res.startTime)} — {res.name}
-                                    </div>
-                                ))
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-        </div>
-    );
-}
+        );
+    }
 
 // Utility helpers
 function addDays(date, days) {
