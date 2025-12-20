@@ -27,4 +27,4 @@ dist-ssr
 
 backend/prisma/generated/
 backend/generated/
-
+backend/prisma/seed.js
