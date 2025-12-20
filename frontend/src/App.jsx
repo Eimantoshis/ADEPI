@@ -21,6 +21,8 @@ import Staff from './pages/Staff.jsx';
 import Business from './pages/Business.jsx';
 import Taxes from './pages/Taxes.jsx';
 
+import DiscountMainPage from './pages/discounts/DiscountMainPage.jsx';
+import DiscountCreationPage from './pages/discounts/DiscountCreationPage.jsx';
 import ReservationsPage from "./pages/reservations/ReservationsPage";
 
 function App() {
@@ -90,6 +92,9 @@ function App() {
             <Route path="/orders" element={<OrderMainPage />} />
             <Route path="/orders/create" element={<OrderCreationPage />} />
             <Route path="/orders/:id" element={<OrderCreationPage />} />
+            <Route path="/discounts" element={<DiscountMainPage />}/>
+            <Route path="/discounts/create" element={<DiscountCreationPage />}/>
+            <Route path="/discounts/edit/:id" element={<DiscountCreationPage />} />
             <Route path="/orders/closed" element={<ClosedOrdersPage />} />
 
             <Route path="/reservations" element={<ReservationsPage />} />
@@ -128,6 +133,9 @@ function App() {
             } />
 
             <Route path="/taxes" element={<Taxes user={user} />} />
+            <Route path="/discounts" element={<DiscountMainPage />}/>
+            <Route path="/discounts/create" element={<DiscountCreationPage />}/>
+            <Route path="/discounts/edit/:id" element={<DiscountCreationPage />} />
           </>
         )}
 

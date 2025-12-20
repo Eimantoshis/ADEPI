@@ -5,11 +5,11 @@ import cors from "cors";
 
 import authRoutes from "./routes/auth.route.js";
 import reservationsRoute from "./routes/reservations.route.js";
-import placesRoutes from "./routes/places.route.js";
 import bussinessRoutes from "./routes/business.route.js";
 import productRoutes from './routes/product.route.js';
 import taxesRoutes from './routes/taxes.route.js';
 import orderRoutes from "./routes/order.route.js";
+import placesRoutes from "./routes/places.route.js";
 import discountRoutes from "./routes/discounts.route.js";
 
 dotenv.config();
