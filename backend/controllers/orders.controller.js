@@ -42,10 +42,29 @@ export const getOrders = async (req, res) => {
       return res.status(401).json({ error: "Unauthorized" });
     }
 
+    let filterByUser = {};
+
+    if(req.user.role === "BUSINESS_ADMIN") {
+      const ownedBusinesses = await prisma.business.findMany({
+        where : { owner: req.user.id },
+        select: { id: true }
+      })
+
+      const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+      filterByUser = {
+        businessId: { in: ownedBusinessesIds }
+      }
+    } else {
+      filterByUser = {
+        business: {
+          users: { some: { id: req.user.id } },
+        }
+      }
+    }
+
     const where = {
-      business: {
-        users: { some: { id: req.user.id } },
-      },
+      ...filterByUser,
     };
 
     if (status) {

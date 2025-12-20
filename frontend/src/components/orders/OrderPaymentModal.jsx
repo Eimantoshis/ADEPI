@@ -141,13 +141,13 @@ export function OrderPaymentModal({
           </div>
 
           {/* Change / insufficient */}
-          {paymentType === "CASH" && change > 0 && (
+          {paymentType === "CASH" && Number(change).toFixed(2) > 0 && (
             <div className="bg-green-500/10 border border-green-500/30 p-3 rounded-lg text-green-300">
               Change: {change.toFixed(2)} €
             </div>
           )}
 
-          {paymentType === "CASH" && change < 0 && (
+          {paymentType === "CASH" && Number(change).toFixed(2) < 0 && (
             <div className="bg-red-500/10 border border-red-500/30 p-3 rounded-lg text-red-300">
               Missing: {Math.abs(change).toFixed(2)} €
             </div>
