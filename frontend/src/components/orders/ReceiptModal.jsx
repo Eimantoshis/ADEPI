@@ -19,9 +19,6 @@ export function ReceiptModal({ order, business, onCancel }) {
     const finalTotal = subtotalItems + tipAmount;
 
     // 3. Tax Breakdown
-    // We need to group items by tax rate. 
-    // Note: item.unitPrice already includes tax.
-    // taxAmount = priceWithTax - (priceWithTax / (1 + taxRate/100))
     const taxBreakdown = items.reduce((acc, item) => {
         const taxRate = String(item.taxRate || 0); // keys as string
         const taxAmount = item.totalPrice - (item.totalPrice / (1 + taxRate / 100));
@@ -32,12 +29,6 @@ export function ReceiptModal({ order, business, onCancel }) {
         acc[taxRate].amount += taxAmount;
         return acc;
     }, {});
-
-    // Also add tax for service charge (assuming same tax as general or a fixed one? 
-    // Usually service charge is taxed. Let's assume 21% for simplicity if not specified, 
-    // or just ignore for now as it's a charge. 
-    // But strictly speaking, it should be included. Let's skip service charge tax for now to avoid complexity 
-    // unless we know the rate.)
 
     const formatDate = (date) => {
         return new Date(date).toLocaleString('lt-LT', {
