@@ -35,7 +35,7 @@ export const getOrders = async (req, res) => {
     const { status } = req.query;
 
     if (!req.user) {
-      logWarn('Unauthorized getOrders attempt', { 
+      logWarn('Unauthorized getOrders attempt', {
         ip: req.ip,
         queryStatus: status
       });
@@ -81,7 +81,7 @@ export const getOrders = async (req, res) => {
 export const getClosedOrders = async (req, res) => {
   try {
     if (!req.user) {
-      logWarn('Unauthorized getClosedOrders attempt', { 
+      logWarn('Unauthorized getClosedOrders attempt', {
         ip: req.ip
       });
       return res.status(401).json({ error: "Unauthorized" });
@@ -89,9 +89,9 @@ export const getClosedOrders = async (req, res) => {
 
     let filterByUser = {};
 
-    if(req.user.role === "BUSINESS_ADMIN") {
+    if (req.user.role === "BUSINESS_ADMIN") {
       const ownedBusinesses = await prisma.business.findMany({
-        where : { owner: req.user.id },
+        where: { owner: req.user.id },
         select: { id: true }
       })
 
@@ -115,7 +115,18 @@ export const getClosedOrders = async (req, res) => {
 
     const orders = await prisma.order.findMany({
       where,
-      include: { place: true, payments: true, user: true },
+      include: {
+        place: true,
+        payments: true,
+        user: true,
+        items: {
+          include: {
+            product: {
+              include: { tax: true }
+            }
+          }
+        }
+      },
       orderBy: { dateTime: "desc" },
     });
 
@@ -138,72 +149,72 @@ export const getClosedOrders = async (req, res) => {
 
 // GET /api/orders/:orderId
 export const getOrderById = async (req, res) => {
-    try {
-        const { orderId } = req.params;
+  try {
+    const { orderId } = req.params;
 
-        if (!req.user) {
-          logWarn('Unauthorized getOrderById attempt', { 
-            orderId,
-            ip: req.ip
-          });
-          return res.status(401).json({ error: "Unauthorized" });
-        }
-
-        const order = await prisma.order.findFirst({
-            where: {
-                id: orderId,
-                business: {
-                    users: { some: { id: req.user.id } }
-                }
-            },
-            include: {
-                place: true,
-                items: {
-                    include: {
-                        product: true,
-                        variations: true,
-                        discount: true
-                    }
-                },
-                payments: true,
-                discount: true
-            }
-        });
-
-        if (!order) {
-            logWarn('Order not found', {
-              userId: req.user.id,
-              email: req.user.email,
-              orderId
-            });
-            return res.status(404).json({ error: "Order not found" });
-        }
-
-        logInfo('Order retrieved successfully', {
-          userId: req.user.id,
-          email: req.user.email,
-          orderId,
-          orderStatus: order.status,
-          itemCount: order.items?.length || 0,
-          totalPrice: order.price
-        });
-
-        res.status(200).json({ order });
-    } catch (error) {
-        logError('Error in getOrderById controller', error, {
-            userId: req.user?.id,
-            email: req.user?.email,
-            orderId: req.params?.orderId
-        });
-        res.status(500).json({ error: "Internal server error" });
+    if (!req.user) {
+      logWarn('Unauthorized getOrderById attempt', {
+        orderId,
+        ip: req.ip
+      });
+      return res.status(401).json({ error: "Unauthorized" });
     }
+
+    const order = await prisma.order.findFirst({
+      where: {
+        id: orderId,
+        business: {
+          users: { some: { id: req.user.id } }
+        }
+      },
+      include: {
+        place: true,
+        items: {
+          include: {
+            product: true,
+            variations: true,
+            discount: true
+          }
+        },
+        payments: true,
+        discount: true
+      }
+    });
+
+    if (!order) {
+      logWarn('Order not found', {
+        userId: req.user.id,
+        email: req.user.email,
+        orderId
+      });
+      return res.status(404).json({ error: "Order not found" });
+    }
+
+    logInfo('Order retrieved successfully', {
+      userId: req.user.id,
+      email: req.user.email,
+      orderId,
+      orderStatus: order.status,
+      itemCount: order.items?.length || 0,
+      totalPrice: order.price
+    });
+
+    res.status(200).json({ order });
+  } catch (error) {
+    logError('Error in getOrderById controller', error, {
+      userId: req.user?.id,
+      email: req.user?.email,
+      orderId: req.params?.orderId
+    });
+    res.status(500).json({ error: "Internal server error" });
+  }
 };
 
 // GET /api/orders/todaysOrdersStats
 export const getTodaysOrdersStats = async (req, res) => {
   try {
     if (!req.user) {
-      logWarn('Unauthorized getTodaysOrdersStats attempt', { 
+      logWarn('Unauthorized getTodaysOrdersStats attempt', {
         ip: req.ip
       });
       return res.status(401).json({ error: "Unauthorized" });
@@ -211,9 +222,9 @@ export const getTodaysOrdersStats = async (req, res) => {
 
     let filterByUser = {};
 
-    if(req.user.role === "BUSINESS_ADMIN") {
+    if (req.user.role === "BUSINESS_ADMIN") {
       const ownedBusinesses = await prisma.business.findMany({
-        where : { owner: req.user.id },
+        where: { owner: req.user.id },
         select: { id: true }
       })
 
@@ -251,8 +262,8 @@ export const getTodaysOrdersStats = async (req, res) => {
       finishedCount: 0
     }
 
-    for(const groupedOrder of todaysOrdersGrouped) {
-      if(groupedOrder.status === "IN_PROGRESS") {
+    for (const groupedOrder of todaysOrdersGrouped) {
+      if (groupedOrder.status === "IN_PROGRESS") {
         stats.activeCount = groupedOrder._count.status;
       }
       else if (groupedOrder.status === "PAID") {
@@ -282,7 +293,7 @@ export const getTodaysOrdersStats = async (req, res) => {
 export const getTodaysSales = async (req, res) => {
   try {
     if (!req.user) {
-      logWarn('Unauthorized getTodaysSales attempt', { 
+      logWarn('Unauthorized getTodaysSales attempt', {
         ip: req.ip
       });
       return res.status(401).json({ error: "Unauthorized" });
@@ -290,9 +301,9 @@ export const getTodaysSales = async (req, res) => {
 
     let filterByUser = {};
 
-    if(req.user.role === "BUSINESS_ADMIN") {
+    if (req.user.role === "BUSINESS_ADMIN") {
       const ownedBusinesses = await prisma.business.findMany({
-        where : { owner: req.user.id },
+        where: { owner: req.user.id },
         select: { id: true }
       })
 
@@ -352,7 +363,7 @@ export const createOrder = async (req, res) => {
     const { placeId, items, status, payment } = req.body;
 
     if (!req.user) {
-      logWarn('Unauthorized createOrder attempt', { 
+      logWarn('Unauthorized createOrder attempt', {
         ip: req.ip
       });
       return res.status(401).json({ error: "Unauthorized" });
@@ -392,7 +403,7 @@ export const createOrder = async (req, res) => {
         placeId: assignedPlaceId
       });
     }
-    
+
 
     const total = items.reduce(
       (sum, i) => sum + Number(i.price) * (i.amount ?? 1),
@@ -417,8 +428,8 @@ export const createOrder = async (req, res) => {
             discountId: i.discountId || null,
             variations: i.productVariationIds?.length
               ? {
-                  connect: i.productVariationIds.map((vid) => ({ id: vid })),
-                }
+                connect: i.productVariationIds.map((vid) => ({ id: vid })),
+              }
               : undefined,
           })),
         },
@@ -475,7 +486,7 @@ export const updateOrder = async (req, res) => {
     const { orderId } = req.params;
 
     if (!req.user) {
-      logWarn('Unauthorized updateOrder attempt', { 
+      logWarn('Unauthorized updateOrder attempt', {
         orderId,
         ip: req.ip
       });
@@ -548,8 +559,8 @@ export const updateOrder = async (req, res) => {
             discountId: i.discountId || null,
             variations: i.productVariationIds?.length
               ? {
-                  connect: i.productVariationIds.map((vid) => ({ id: vid })),
-                }
+                connect: i.productVariationIds.map((vid) => ({ id: vid })),
+              }
               : undefined,
           })),
         },
@@ -612,7 +623,7 @@ export const refundOrder = async (req, res) => {
     const { orderId } = req.params;
 
     if (!req.user) {
-      logWarn('Unauthorized refundOrder attempt', { 
+      logWarn('Unauthorized refundOrder attempt', {
         orderId,
         ip: req.ip
       });
@@ -664,7 +675,7 @@ export const refundOrder = async (req, res) => {
 export const getMyMonthlyTips = async (req, res) => {
   try {
     if (!req.user) {
-      logWarn('Unauthorized getMyMonthlyTips attempt', { 
+      logWarn('Unauthorized getMyMonthlyTips attempt', {
         ip: req.ip
       });
       return res.status(401).json({ error: "Unauthorized" });
