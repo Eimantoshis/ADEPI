@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BackButton } from "../../components/BackButton";
 import { OrderListCard } from "../../components/OrderListCard";
+import { ArrowLeft, Plus, ShoppingCart, Archive } from "lucide-react";
 
-function OrderMainPage() {
+function OrderMainPage({ user }) {
   const navigate = useNavigate();
 
   const [orders, setOrders] = useState([]);
@@ -56,37 +57,77 @@ function OrderMainPage() {
   if (error) return <p>Error: {error}</p>;
 
   return (
-    <div>
-      <div className="flex justify-between items-center p-5 pr-10 pl-0">
-        <BackButton to="/" /> {/* To make it go to main page */}
-        <button
-          onClick={() => navigate("/orders/closed")}
-          className="bg-red-600 text-white hover:bg-red-700 focus:ring-red-500 text-white font-semibold px-6 py-2 rounded-full transition cursor-pointer"
-        >
-          Closed orders
-        </button>
+    <div className="min-h-screen bg-gradient-to-br from-slate-700 to-slate-900">
+      <div className="max-w-7xl mx-auto px-8 py-6">
+        <div className="flex justify-between items-center mb-6">
+          <button
+            onClick={() => navigate("/")}
+            className="flex items-center text-slate-300 hover:text-white transition-colors"
+          >
+            <ArrowLeft className="w-5 h-5 mr-2" />
+            Back to Dashboard
+          </button>
+          <button
+            onClick={() => navigate("/orders/closed")}
+            className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white font-semibold px-6 py-2.5 rounded-lg transition"
+          >
+            <Archive className="w-5 h-5" />
+            Closed Orders
+          </button>
+        </div>
+  
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+          <div>
+            <h1 className="text-3xl font-bold text-white mb-1">Active Orders</h1>
+            <p className="text-sm text-slate-300">
+              Total: {orders.length} {orders.length === 1 ? 'order' : 'orders'}
+            </p>
+          </div>
+          {user?.role !== "BUSINESS_ADMIN" && ( 
+            <button
+              onClick={() => navigate("/orders/create")}
+              className="flex items-center gap-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold px-6 py-2.5 rounded-lg transition"
+            >
+              <Plus className="w-5 h-5" />
+              Create New Order
+            </button>
+          )}
+        </div>
+  
+        {orders.length === 0 ? (
+          <div className="text-center py-16 bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 rounded-2xl">
+            <ShoppingCart className="w-16 h-16 text-slate-400 mx-auto mb-4" />
+            <p className="text-slate-300 text-lg">No active orders</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {orders.map((order) => (
+              <div
+                key={order.id}
+                onClick={user?.role === "BUSINESS_ADMIN" ? undefined : () => handleOpenOrder(order.id)}
+                className="bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 hover:border-slate-400/30 rounded-2xl p-6 cursor-pointer hover:bg-slate-600/20 transition"
+              >
+                <div className="flex justify-between items-center">
+                  <div>
+                    <h3 className="text-xl font-semibold text-white mb-1">
+                      {order.tableName}
+                    </h3>
+                    <p className="text-sm text-slate-300">
+                      {new Date(order.createdAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-2xl font-bold text-white">
+                      {order.total.toFixed(2)} €
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-
-      <div className="flex justify-between items-center p-4 px-10">
-        <div>Active Orders</div>
-        <div>Total: {totalActive}</div>
-        <button
-          onClick={() => navigate("/orders/create")}
-          className="bg-gray-600 hover:bg-gray-700 active:bg-gray-800 text-white font-semibold px-6 py-2 rounded-full transition cursor-pointer"
-        >
-          Create New Order
-        </button>
-      </div>
-
-      {orders.map((order) => (
-        <OrderListCard
-          key={order.id}
-          order={order}
-          onClick={handleOpenOrder}
-        />
-      ))}
     </div>
   );
 }
-
 export default OrderMainPage;

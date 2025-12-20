@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 function getDiscountLabelById(discounts, id) {
   if (!id) return null;
@@ -8,7 +8,6 @@ function getDiscountLabelById(discounts, id) {
     ? `-${d.amount}%`
     : `-${Number(d.amount).toFixed(2)} €`;
 }
-
 
 export function OrderPaymentModal({
   tableName,
@@ -20,105 +19,143 @@ export function OrderPaymentModal({
 }) {
   const [paidAmount, setPaidAmount] = useState(total.toFixed(2));
   const [tip, setTip] = useState("0.00");
-  const [paymentType, setPaymentType] = useState("CASH"); // PaymentType enum
+  const [paymentType, setPaymentType] = useState("CARD");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Sync paid amount when payment type or total changes
+  useEffect(() => {
+    setPaidAmount(total.toFixed(2));
+  }, [paymentType, total]);
+
+  const paid = parseFloat(paidAmount) || 0;
+  const tipValue = parseFloat(tip) || 0;
+
+  const change =
+    paymentType === "CASH"
+      ? paid - total
+      : 0;
 
   const handleConfirm = () => {
-    const payload = {
-      paymentSum: parseFloat(paidAmount) || 0,
+    setIsSubmitting(true);
+
+    onConfirm({
+      paymentSum: paid,
       paymentType,
-      tip: parseFloat(tip) || 0,
-    };
-    onConfirm(payload);
+      tip: tipValue,
+    });
+  };
+
+  const handlePaidAmountChange = (e) => {
+    if (paymentType === "CASH") {
+      setPaidAmount(e.target.value);
+    }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-gray-200 p-6 w-80 shadow-lg border border-black">
-        <h2 className="text-center font-semibold mb-3">{tableName}</h2>
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
+      <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30">
 
-        <div className="max-h-40 overflow-y-auto mb-2">
-          {items.map((item) => (
-            <div
-              key={item.orderItemId}
-              className="flex justify-between items-center px-4 py-2 bg-gray-900 text-white text-sm border-b border-gray-700"
-            >
-              <div className="leading-snug break-words min-w-0 flex-1">
-                <span className="align-middle">
-                  {item.displayName}
-                </span>
-                {" "}
-                {item.discountId && (
-                    <span className="inline-block align-middle text-xs px-2 py-0.5 ml-1 rounded-full bg-green-700 text-white whitespace-nowrap">
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-slate-500/30">
+          <h2 className="font-bold text-xl text-white text-center">
+            Payment for {tableName}
+          </h2>
+        </div>
+
+        {/* Content */}
+        <div className="px-6 py-4 space-y-6 max-h-[60vh] overflow-y-auto">
+
+          {/* Items */}
+          <div className="space-y-2">
+            {items.map((item) => (
+              <div
+                key={item.orderItemId}
+                className="flex justify-between items-center bg-white/5 px-4 py-3 rounded-lg"
+              >
+                <div className="min-w-0">
+                  <div className="text-white text-sm truncate">
+                    {item.displayName}
+                  </div>
+                  {item.discountId && (
+                    <span className="text-xs text-green-300">
                       {getDiscountLabelById(discounts, item.discountId)}
                     </span>
-                )}
+                  )}
+                </div>
+                <div className="text-white font-semibold">
+                  {item.totalPrice.toFixed(2)} €
+                </div>
               </div>
+            ))}
+          </div>
 
-              <span className="shrink-0 font-semibold">
-                {item.totalPrice.toFixed(2)} €
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex justify-between px-2 py-1 bg-gray-300 mb-3">
-          <span className="font-semibold">Total:</span>
-          <span className="font-semibold">{total.toFixed(2)} €</span>
-        </div>
-
-        <div className="mb-2">
-          <label className="block text-sm font-semibold mb-1">
-            Paid amount (€)
-          </label>
-
-          <input
-              className="w-full border border-black px-2 py-1 bg-white"
+          {/* Amount paid */}
+          <div>
+            <label className="text-slate-300 text-sm">Amount paid</label>
+            <input
               type="number"
               step="0.01"
-              min={total.toFixed(2)}
               value={paidAmount}
-              onChange={(e) => setPaidAmount(e.target.value)}
-          />
-        </div>
+              onChange={handlePaidAmountChange}
+              readOnly={paymentType !== "CASH"}
+              className="w-full mt-1 px-4 py-3 bg-slate-700 text-white rounded-lg"
+            />
+          </div>
 
-        <div className="mb-2">
-          <label className="block text-sm font-semibold mb-1">
-            Tip (€)
-          </label>
-
-          <input
-              className="w-full border border-black px-2 py-1 bg-white"
+          {/* Tip */}
+          <div>
+            <label className="text-slate-300 text-sm">Tip</label>
+            <input
               type="number"
               step="0.01"
               min="0"
-              placeholder="0.00"
               value={tip}
               onChange={(e) => setTip(e.target.value)}
-          />
+              className="w-full mt-1 px-4 py-3 bg-slate-700 text-white rounded-lg"
+            />
+          </div>
+
+          {/* Payment method */}
+          <div>
+            <label className="text-slate-300 text-sm">Payment method</label>
+            <select
+              value={paymentType}
+              onChange={(e) => setPaymentType(e.target.value)}
+              className="w-full mt-1 px-4 py-3 bg-slate-700 text-white rounded-lg"
+            >
+              <option value="CASH">Cash</option>
+              <option value="CARD">Card</option>
+              <option value="GIFT_CARD">Gift Card</option>
+            </select>
+          </div>
+
+          {/* Change / insufficient */}
+          {paymentType === "CASH" && Number(change).toFixed(2) > 0 && (
+            <div className="bg-green-500/10 border border-green-500/30 p-3 rounded-lg text-green-300">
+              Change: {change.toFixed(2)} €
+            </div>
+          )}
+
+          {paymentType === "CASH" && Number(change).toFixed(2) < 0 && (
+            <div className="bg-red-500/10 border border-red-500/30 p-3 rounded-lg text-red-300">
+              Missing: {Math.abs(change).toFixed(2)} €
+            </div>
+          )}
         </div>
 
-        <div className="flex items-center border border-black bg-white mb-4">
-          <select
-            className="flex-1 px-2 py-1 outline-none bg-white"
-            value={paymentType}
-            onChange={(e) => setPaymentType(e.target.value)}
-          >
-            <option value="CASH">Cash</option>
-            <option value="CARD">Card</option>
-            <option value="GIFT_CARD">Gift card</option>
-          </select>
-        </div>
-
-        <div className="flex justify-between gap-3">
+        {/* Footer */}
+        <div className="px-6 py-4 border-t border-slate-500/30 flex gap-3">
           <button
-            className="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 rounded-md border border-black"
             onClick={onCancel}
+            className="flex-1 bg-slate-600 text-white py-3 rounded-lg"
           >
             Cancel
           </button>
+
           <button
-            className="flex-1 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 rounded-md border border-black"
             onClick={handleConfirm}
+            disabled={isSubmitting || (paymentType === "CASH" && change < 0)}
+            className="flex-1 bg-green-600 text-white py-3 rounded-lg disabled:opacity-50"
           >
             Confirm
           </button>

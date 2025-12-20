@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeft, AlertCircle, CheckCircle, X, Building2 } from 'lucide-react';
-import taxImage from '../images/tax.png';
+import { ArrowLeft, AlertCircle, CheckCircle, X, Building2, Percent } from 'lucide-react';
 
 function Taxes({ user }) {
     const [taxGroups, setTaxGroups] = useState([]);
@@ -74,16 +73,12 @@ function Taxes({ user }) {
             const data = await res.json();
             const taxes = data.taxes || [];
             
-            
-            // Group taxes by their properties (same tax for different businesses)
             const grouped = {};
             taxes.forEach(tax => {
-                // Normalize dates for consistent grouping
                 const effectiveFrom = tax.effectiveFrom ? new Date(tax.effectiveFrom).toISOString().split('T')[0] : 'null';
                 const effectiveTo = tax.effectiveTo ? new Date(tax.effectiveTo).toISOString().split('T')[0] : 'null';
                 
                 const key = `${tax.title}-${tax.value}-${tax.country}-${tax.region || 'null'}-${effectiveFrom}-${effectiveTo}`;
-                
                 
                 if (!grouped[key]) {
                     grouped[key] = {
@@ -101,7 +96,6 @@ function Taxes({ user }) {
                     grouped[key].businessIds.push(tax.businessId);
                 }
             });
-            
             
             const groupedArray = Object.values(grouped);
             groupedArray.sort((a, b) => a.title.localeCompare(b.title));
@@ -166,7 +160,6 @@ function Taxes({ user }) {
     };
 
     const toggleBusinessSelection = (businessId) => {
-        
         setSelectedBusinessIds(prev => {
             const newSelection = prev.includes(businessId)
                 ? prev.filter(id => id !== businessId)
@@ -177,7 +170,6 @@ function Taxes({ user }) {
     };
 
     const handleSave = async () => {
-        
         if (selectedBusinessIds.length === 0) {
             setError('Please select at least one business');
             return;
@@ -193,12 +185,10 @@ function Taxes({ user }) {
                 const toRemove = currentBusinessIds.filter(id => !selectedBusinessIds.includes(id));
                 const toUpdate = currentBusinessIds.filter(id => selectedBusinessIds.includes(id));
 
-    
                 let successCount = 0;
                 let failedCount = 0;
                 const errors = [];
     
-                // Delete taxes for removed businesses
                 for (const businessId of toRemove) {
                     const taxToDelete = editingTaxGroup.taxIds.find(t => t.businessId === businessId);
                     if (taxToDelete) {
@@ -218,7 +208,6 @@ function Taxes({ user }) {
                     }
                 }
     
-                // Update taxes for existing businesses
                 for (const businessId of toUpdate) {
                     const taxToUpdate = editingTaxGroup.taxIds.find(t => t.businessId === businessId);
                     if (taxToUpdate) {
@@ -247,7 +236,6 @@ function Taxes({ user }) {
                     }
                 }
     
-                // Create taxes for new businesses
                 for (const businessId of toAdd) {
                     const payload = {
                         title: formData.title,
@@ -315,18 +303,15 @@ function Taxes({ user }) {
     
                         if (res.ok) {
                             successCount++;
-
                         } else {
                             errorCount++;
                             const errorMsg = `${getBusinessName(businessId)}: ${data.error || 'Unknown error'}`;
                             errors.push(errorMsg);
-                            console.error(`Failed to create tax for business ${businessId}:`, errorMsg);
                         }
                     } catch (err) {
                         errorCount++;
                         const errorMsg = `${getBusinessName(businessId)}: ${err.message}`;
                         errors.push(errorMsg);
-                        console.error(`Error creating tax for business ${businessId}:`, err);
                     }
                 }
     
@@ -338,13 +323,11 @@ function Taxes({ user }) {
                 } else if (successCount > 0) {
                     setShowModal(false);
                     showSuccess(`Tax created for ${successCount} business(es), ${errorCount} failed`);
-                    console.error('Creation errors:', errors);
                 } else {
                     setError(`Failed to create tax: ${errors.join('; ')}`);
                 }
             }
         } catch (error) {
-            console.error('Save error:', error);
             setError(error.message || 'Failed to save tax');
         } finally {
             setActionLoading(false);
@@ -373,7 +356,6 @@ function Taxes({ user }) {
             let failedCount = 0;
             const errors = [];
     
-            // Delete all taxes in this group
             for (const taxInfo of editingTaxGroup.taxIds) {
                 const res = await fetch(`/api/taxes/${taxInfo.id}`, {
                     method: 'DELETE',
@@ -398,7 +380,7 @@ function Taxes({ user }) {
                 showSuccess(`Tax deleted successfully from all ${successCount} business(es)`);
             } else if (successCount > 0) {
                 setShowModal(false);
-                showSuccess(`Tax deleted from ${successCount} business(es), ${failedCount} failed (in use by products)`);
+                showSuccess(`Tax deleted from ${successCount} business(es), ${failedCount} failed`);
             } else {
                 setError(`Failed to delete tax: ${errors.join('; ')}`);
             }
@@ -416,7 +398,6 @@ function Taxes({ user }) {
 
     const getBusinessNames = (businessIds) => {
         if (!businesses.length) return 'Loading...';
-        // Remove duplicates first
         const uniqueIds = [...new Set(businessIds)];
         const names = uniqueIds.map(id => getBusinessName(id)).filter(name => name !== 'Unknown Business');
         if (names.length === 0) return 'No businesses';
@@ -425,30 +406,32 @@ function Taxes({ user }) {
     };
 
     return (
-        <div className="min-h-screen bg-gray-50 p-8">
-            <div className="max-w-4xl mx-auto mb-8">
+        <div className="min-h-screen bg-gradient-to-br from-slate-700 to-slate-900">
+            <div className="max-w-6xl mx-auto px-8 py-6">
                 <button 
                     onClick={() => window.history.back()}
-                    className="flex items-center text-gray-700 hover:text-gray-900 mb-6"
+                    className="flex items-center text-slate-300 hover:text-white mb-6 transition-colors"
                 >
                     <ArrowLeft className="w-5 h-5 mr-2" />
-                    Back
+                    Back to Dashboard
                 </button>
 
                 {error && !showModal && (
-                    <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+                    <div className="mb-6 bg-red-500/20 backdrop-blur-md border border-red-500/40 text-red-100 px-4 py-3 rounded-xl">
                         {error}
                     </div>
                 )}
                 
-                <div className="flex justify-between items-center mb-8">
-                    <div className="flex items-center space-x-8">
-                        <h1 className="text-2xl font-semibold">Taxes</h1>
-                        <span className="text-gray-600">Total: {taxGroups.length}</span>
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+                    <div>
+                        <h1 className="text-3xl font-bold text-white mb-1">Taxes</h1>
+                        <p className="text-sm text-slate-300">
+                            Total: {taxGroups.length} {taxGroups.length === 1 ? 'tax' : 'taxes'}
+                        </p>
                     </div>
                     <button 
                         onClick={handleCreateNew}
-                        className="px-6 py-2 border-2 border-black rounded-full hover:bg-gray-100 transition font-medium"
+                        className="px-6 py-2.5 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition-all"
                     >
                         Create Tax
                     </button>
@@ -456,36 +439,37 @@ function Taxes({ user }) {
 
                 {loading ? (
                     <div className="text-center py-12">
-                        <p className="text-gray-500">Loading...</p>
+                        <p className="text-slate-300">Loading taxes...</p>
                     </div>
                 ) : taxGroups.length === 0 ? (
-                    <div className="text-center py-12 bg-white border-2 border-gray-300">
-                        <p className="text-gray-500">No taxes yet. Create your first one!</p>
+                    <div className="text-center py-16 bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 rounded-2xl">
+                        <Percent className="w-16 h-16 text-slate-400 mx-auto mb-4" />
+                        <p className="text-slate-300 text-lg">No taxes yet. Create your first one!</p>
                     </div>
                 ) : (
                     <div className="space-y-4">
-                        {taxGroups.map((taxGroup) => (
+                        {taxGroups.map((taxGroup, idx) => (
                             <div 
-                                key={`${taxGroup.id}`}
+                                key={`tax-${idx}`}
                                 onClick={() => handleTaxGroupClick(taxGroup)}
-                                className="bg-white border-2 border-black p-6 cursor-pointer hover:bg-gray-50 transition"
+                                className="bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 hover:border-slate-400/30 rounded-2xl p-6 cursor-pointer hover:bg-slate-600/20 transition"
                             >
-                                <div className="flex justify-between items-start">
+                                <div className="flex flex-col md:flex-row justify-between items-start gap-4">
                                     <div className="flex items-start space-x-4 flex-1">
-                                        <div className="w-10 h-10 rounded-full flex items-center justify-center">
-                                            <img src={taxImage}/>
+                                        <div className="w-12 h-12 rounded-2xl bg-slate-500/30 flex items-center justify-center flex-shrink-0">
+                                            <Percent className="w-7 h-7 text-white opacity-90" />
                                         </div>
                                         <div className="flex-1">
-                                            <h3 className="font-semibold text-lg mb-1">
+                                            <h3 className="font-semibold text-xl mb-1 text-white">
                                                 {taxGroup.title} - {taxGroup.value}%
                                             </h3>
                                             {user.role === 'BUSINESS_ADMIN' && businesses.length > 0 && (
-                                                <p className="text-gray-600 text-sm mb-1">
+                                                <p className="text-slate-300 text-sm mb-1 flex items-center">
                                                     <Building2 className="w-4 h-4 inline mr-1" />
                                                     {getBusinessNames(taxGroup.businessIds)}
                                                 </p>
                                             )}
-                                            <p className="text-gray-500 text-sm">
+                                            <p className="text-slate-400 text-sm">
                                                 Expires in: {
                                                     taxGroup.effectiveTo !== null 
                                                         ? `${Math.ceil((new Date(taxGroup.effectiveTo) - new Date()) / (1000 * 60 * 60 * 24))} days` 
@@ -494,16 +478,16 @@ function Taxes({ user }) {
                                             </p>
                                         </div>
                                     </div>
-                                    <div className="text-right">
-                                        <span className="text-gray-700 font-medium">
+                                    <div className="text-right md:ml-4 flex-shrink-0">
+                                        <span className="text-white font-semibold">
                                             {taxGroup.country}
                                         </span>
                                         {taxGroup.region && (
-                                            <p className="text-gray-500 text-sm mt-1">
+                                            <p className="text-slate-300 text-sm mt-1">
                                                 Region: {taxGroup.region}
                                             </p>
                                         )}
-                                        <p className="text-xs text-gray-500 mt-1">
+                                        <p className="text-xs text-slate-400 mt-1">
                                             {taxGroup.businessIds.length} business(es)
                                         </p>
                                     </div>
@@ -516,40 +500,28 @@ function Taxes({ user }) {
 
             {/* Edit/Create Modal */}
             {showModal && (
-                <div className="fixed inset-0 flex items-center justify-center p-4 z-50" style={{ backgroundColor: 'rgba(180, 180, 180, 0.9)' }}>
-                    <div className="bg-gray-200 p-6 max-w-2xl w-full relative max-h-[90vh] overflow-y-auto">
-                        <button 
-                            onClick={() => {
-                                setShowModal(false);
-                                setError('');
-                            }}
-                            className="mb-4 flex items-center text-gray-700 hover:text-gray-900"
-                            disabled={actionLoading}
-                        >
-                            <ArrowLeft className="w-5 h-5 mr-1" />
-                            Back
-                        </button>
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-2xl w-full border border-slate-500/30 p-6 max-h-[90vh] overflow-y-auto">
+                        <h2 className="text-2xl font-bold text-white mb-6">
+                            {editingTaxGroup ? 'Edit Tax' : 'Create Tax'}
+                        </h2>
 
                         {error && (
-                            <div className="mb-4 bg-red-100 border border-red-400 text-red-700 px-3 py-2 text-sm">
+                            <div className="mb-4 bg-red-500/20 border border-red-500/40 text-red-100 px-4 py-3 rounded-xl">
                                 {error}
                             </div>
                         )}
 
                         <div className="flex justify-center mb-6">
-                            <div className="w-24 h-24 flex items-center justify-center">
-                                <img src={taxImage}/>
+                            <div className="w-20 h-20 rounded-full bg-slate-500/30 flex items-center justify-center">
+                                <Percent className="w-10 h-10 text-white opacity-90" />
                             </div>
                         </div>
 
-                        <h2 className="text-xl font-semibold text-center mb-6">
-                            {editingTaxGroup ? 'Edit Tax' : 'Create Tax'}
-                        </h2>
-
                         {/* Business Selection */}
                         {user.role === 'BUSINESS_ADMIN' && businesses.length > 0 && (
-                            <div className="mb-6 bg-white border-2 border-black p-4">
-                                <h3 className="font-semibold mb-3 flex items-center gap-2">
+                            <div className="mb-6 bg-slate-700/50 border border-slate-500/30 rounded-xl p-4">
+                                <h3 className="font-semibold text-white mb-3 flex items-center gap-2">
                                     <Building2 className="w-5 h-5" />
                                     Select Business(es)
                                 </h3>
@@ -559,7 +531,7 @@ function Taxes({ user }) {
                                         return (
                                             <label 
                                                 key={business.id}
-                                                className="flex items-center p-3 bg-gray-50 hover:bg-gray-100 cursor-pointer border border-gray-300 transition"
+                                                className="flex items-center p-3 bg-slate-600/50 hover:bg-slate-600/70 cursor-pointer border border-slate-500/30 rounded-lg transition"
                                             >
                                                 <input
                                                     type="checkbox"
@@ -569,20 +541,20 @@ function Taxes({ user }) {
                                                     className="w-5 h-5 mr-3 cursor-pointer"
                                                 />
                                                 <div className="flex-1">
-                                                    <p className="font-medium">{business.name}</p>
-                                                    <p className="text-sm text-gray-600">{business.country}</p>
+                                                    <p className="font-medium text-white">{business.name}</p>
+                                                    <p className="text-sm text-slate-300">{business.country}</p>
                                                 </div>
                                             </label>
                                         );
                                     })}
                                 </div>
-                                <p className="text-sm text-gray-600 mt-2">
+                                <p className="text-sm text-slate-300 mt-2">
                                     {selectedBusinessIds.length} business(es) selected
                                 </p>
                             </div>
                         )}
 
-                        <div className="space-y-3 mb-6">
+                        <div className="space-y-4 mb-6">
                             <div className="grid grid-cols-2 gap-3">
                                 <input
                                     type="text"
@@ -592,7 +564,7 @@ function Taxes({ user }) {
                                     placeholder="Title"
                                     required
                                     disabled={actionLoading}
-                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
+                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                 />
                                 <input
                                     type="number"
@@ -604,7 +576,7 @@ function Taxes({ user }) {
                                     placeholder="Value (%)"
                                     required
                                     disabled={actionLoading}
-                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
+                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                 />
                             </div>
                             <div className="grid grid-cols-2 gap-3">
@@ -616,7 +588,7 @@ function Taxes({ user }) {
                                     onChange={handleInputChange}
                                     placeholder="Start date"
                                     disabled={actionLoading}
-                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
+                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                 />
                                 <input
                                     type="date"
@@ -626,7 +598,7 @@ function Taxes({ user }) {
                                     onChange={handleInputChange}
                                     placeholder="End date (optional)"
                                     disabled={actionLoading}
-                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
+                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                 />
                             </div>
                             <div className="grid grid-cols-2 gap-3">
@@ -638,7 +610,7 @@ function Taxes({ user }) {
                                     placeholder="Country"
                                     required
                                     disabled={actionLoading}
-                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
+                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                 />
                                 <input
                                     type="text"
@@ -647,7 +619,7 @@ function Taxes({ user }) {
                                     onChange={handleInputChange}
                                     placeholder="Region (optional)"
                                     disabled={actionLoading}
-                                    className="px-3 py-2 border-2 border-black bg-white focus:outline-none focus:border-gray-600 disabled:bg-gray-300"
+                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                 />
                             </div>
                         </div>
@@ -657,15 +629,25 @@ function Taxes({ user }) {
                                 <button 
                                     onClick={handleDeleteClick}
                                     disabled={actionLoading}
-                                    className="px-5 py-2 bg-red-500 text-white font-medium hover:bg-red-600 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                                    className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition disabled:opacity-50"
                                 >
-                                    {actionLoading ? 'Deleting...' : 'Delete All'}
+                                    Delete All
                                 </button>
                             )}
                             <button 
+                                onClick={() => {
+                                    setShowModal(false);
+                                    setError('');
+                                }}
+                                disabled={actionLoading}
+                                className="px-4 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500 disabled:opacity-50"
+                            >
+                                Cancel
+                            </button>
+                            <button 
                                 onClick={handleSave}
                                 disabled={actionLoading}
-                                className="ml-auto px-6 py-2 bg-green-500 text-white font-medium hover:bg-green-600 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="ml-auto px-6 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg transition disabled:opacity-50"
                             >
                                 {actionLoading ? 'Saving...' : (editingTaxGroup ? 'Update' : 'Create')}
                             </button>
@@ -676,31 +658,31 @@ function Taxes({ user }) {
 
             {/* Confirmation Dialog */}
             {showConfirmDialog && confirmAction && (
-                <div className="fixed inset-0 flex items-center justify-center p-4 z-[60]" style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}>
-                    <div className="bg-white rounded-lg p-6 max-w-md w-full shadow-xl">
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
+                    <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30 p-6">
                         <div className="flex items-center mb-4">
-                            <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center mr-4">
-                                <AlertCircle className="w-6 h-6 text-orange-600" />
+                            <div className="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center mr-4 border border-orange-400/30">
+                                <AlertCircle className="w-6 h-6 text-orange-300" />
                             </div>
-                            <h3 className="text-xl font-semibold text-gray-900">
+                            <h3 className="text-xl font-semibold text-white">
                                 {confirmAction.title}
                             </h3>
                         </div>
                         
-                        <p className="text-gray-600 mb-6 ml-16">
+                        <p className="text-slate-200 mb-6 ml-16">
                             {confirmAction.message}
                         </p>
                         
                         <div className="flex justify-end gap-3">
                             <button
                                 onClick={() => setShowConfirmDialog(false)}
-                                className="px-5 py-2 border-2 border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition rounded"
+                                className="px-5 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500"
                             >
                                 Cancel
                             </button>
                             <button
                                 onClick={confirmAction.onConfirm}
-                                className="px-5 py-2 font-medium text-white transition rounded bg-red-500 hover:bg-red-600"
+                                className="px-5 py-2 font-semibold text-white transition rounded-lg bg-red-600 hover:bg-red-700"
                             >
                                 {confirmAction.confirmText}
                             </button>
@@ -712,23 +694,22 @@ function Taxes({ user }) {
             {/* Success Popup */}
             {showSuccessPopup && (
                 <div className="fixed top-4 right-4 z-[70] animate-slide-in">
-                    <div className="bg-white rounded-lg shadow-lg border-2 border-green-500 p-4 flex items-center gap-3 min-w-[300px]">
-                        <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
-                            <CheckCircle className="w-6 h-6 text-green-600" />
+                    <div className="bg-slate-700/95 backdrop-blur-md rounded-xl shadow-lg border border-green-500/40 p-4 flex items-center gap-3 min-w-[300px]">
+                        <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0 border border-green-400/30">
+                            <CheckCircle className="w-6 h-6 text-green-300" />
                         </div>
-                        <p className="text-gray-800 font-medium flex-1">
+                        <p className="text-white font-medium flex-1">
                             {successMessage}
                         </p>
                         <button
                             onClick={() => setShowSuccessPopup(false)}
-                            className="text-gray-400 hover:text-gray-600 transition"
+                            className="text-slate-400 hover:text-slate-200 transition"
                         >
                             <X className="w-5 h-5" />
                         </button>
                     </div>
                 </div>
             )}
-
             <style>{`
                 @keyframes slide-in {
                     from {

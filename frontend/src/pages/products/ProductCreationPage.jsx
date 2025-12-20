@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-
-import { BackButton } from "../../components/BackButton";
+import { Plus, X, Settings, Tag, Save, ArrowLeft, AlertCircle, AlertTriangle, Info, XCircle, CheckCircle } from "lucide-react";
 
 function ProductCreationPage() {
     const navigate = useNavigate();
@@ -9,6 +8,11 @@ function ProductCreationPage() {
 
     const [newGroupName, setNewGroupName] = useState("");
     const [showVarGroupNameInput, setShowVarGroupNameInput] = useState(false);
+    const [showDiscardModal, setShowDiscardModal] = useState(false);
+    const [showValidationModal, setShowValidationModal] = useState(false);
+    const [validationMessage, setValidationMessage] = useState("");
+    const [validationTitle, setValidationTitle] = useState("");
+    const [validationType, setValidationType] = useState("error");
 
     const [newVariationInputs, setNewVariationInputs] = useState({});
 
@@ -22,55 +26,125 @@ function ProductCreationPage() {
     })
 
     const [taxGroups, setTaxGroups] = useState([]);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // Check if there are unsaved changes
+    const hasUnsavedChanges = useMemo(() => {
+        return (
+            product.name.trim() !== "" ||
+            product.description.trim() !== "" ||
+            product.price !== "" ||
+            product.taxRateId !== "" ||
+            product.variationGroups.length > 0
+        );
+    }, [product]);
+
+    const handleBackClick = () => {
+        if (hasUnsavedChanges) {
+            setShowDiscardModal(true);
+        } else {
+            navigate(-1);
+        }
+    };
+
+    const handleDiscardAndGoBack = () => {
+        setShowDiscardModal(false);
+        navigate(-1);
+    };
+
+    const showValidationPopup = (title, message, type = "error") => {
+        setValidationTitle(title);
+        setValidationMessage(message);
+        setValidationType(type);
+        setShowValidationModal(true);
+    };
 
     const handleSaveProduct = async () => {
         const productNamePattern = /^(?!\s)[\p{L}0-9&\-_\. ]{2,50}(?<!\s)$/u
         const descriptionPattern = /^(?!\s)[\p{L}0-9 .,!?'"()&-]{0,500}(?<!\s)$/u;
 
-        if (!product.name.trim() || !product.price || !product.taxRateId) {
-            alert("Please fill in all required fields!");
+        // Check required fields
+        const missingFields = [];
+        if (!product.name.trim()) missingFields.push("Product Name");
+        if (!product.price) missingFields.push("Price");
+        if (!product.taxRateId) missingFields.push("Tax Group");
+
+        if (missingFields.length > 0) {
+            showValidationPopup(
+                "Missing Required Fields",
+                `Please fill in the following required fields:\n${missingFields.map(field => `• ${field}`).join('\n')}`,
+                "error"
+            );
             return;
         }
         
         if(!productNamePattern.test(product.name.trim())) {
-            alert("Product name has illegal characters!");
+            showValidationPopup(
+                "Invalid Product Name",
+                "Product name contains illegal characters or formatting. Please use only letters, numbers, spaces, &, -, _, and . characters.",
+                "error"
+            );
             return;
         }
 
         if(!descriptionPattern.test(product.description.trim())) {
-            alert("Product description has illegal characters!");
+            showValidationPopup(
+                "Invalid Description",
+                "Description contains illegal characters. Please use only letters, numbers, spaces, and basic punctuation.",
+                "error"
+            );
             return;
         }
 
-        if(product.variationGroups.length) {
-            for (let group of product.variationGroups) {
-                if(!group.variations.length) {
-                    alert("Please add variation to the variation group or delete the group!");
-                    return
-                }
+        // Check variation groups
+        const emptyGroups = [];
+        product.variationGroups.forEach((group, index) => {
+            if (!group.variations.length) {
+                emptyGroups.push(group.groupName || `Group ${index + 1}`);
             }
+        });
+
+        if (emptyGroups.length > 0) {
+            showValidationPopup(
+                "Empty Variation Groups",
+                `The following variation groups have no variations:\n${emptyGroups.map(group => `• ${group}`).join('\n')}\n\nPlease add variations to these groups or delete them.`,
+                "warning"
+            );
+            return;
         }
 
+        setIsSubmitting(true);
         try {
             const response = await fetch("/api/products", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                 },
-                credentials: "include", // important for cookies
+                credentials: "include",
                 body: JSON.stringify(product)
             });
 
             const data = await response.json();
 
             if (!response.ok) {
-                alert(data.error || "Failed to create product");
+                showValidationPopup(
+                    "Save Failed",
+                    data.error || "Failed to create product. Please try again.",
+                    "error"
+                );
                 return;
             }
 
             navigate(-1);
         } catch (err) {
             console.error("Error:", err);
+            showValidationPopup(
+                "Network Error",
+                "An error occurred while saving. Please check your connection and try again.",
+                "error"
+            );
+        } finally {
+            setIsSubmitting(false);
         }
     }
 
@@ -83,10 +157,21 @@ function ProductCreationPage() {
     const addVariationGroup = () => {
         const variationGroupNamePattern = /^(?!\s)[\p{L}0-9 \-_&]{1,30}(?<!\s)$/u;
 
-        if (!newGroupName.trim()) return; 
+        if (!newGroupName.trim()) {
+            showValidationPopup(
+                "Empty Group Name",
+                "Please enter a name for the variation group.",
+                "error"
+            );
+            return;
+        } 
 
         if(!variationGroupNamePattern.test(newGroupName.trim())) {
-            alert("Variation group name has illegal characters!");
+            showValidationPopup(
+                "Invalid Group Name",
+                "Variation group name contains illegal characters. Please use only letters, numbers, spaces, -, _, and & characters.",
+                "error"
+            );
             return;
         }
 
@@ -117,13 +202,23 @@ function ProductCreationPage() {
         const variationNamePattern = /^(?!\s)[\p{L}0-9 \-_&]{1,30}(?<!\s)$/u;
 
         const input = newVariationInputs[groupIndex];
+        
+        // Check required fields
         if (!input?.name?.trim() || !input?.priceModifier?.trim()) {
-            alert("Please fill in all required variation fields!");
+            showValidationPopup(
+                "Missing Variation Fields",
+                "Please fill in both variation name and price modifier.",
+                "error"
+            );
             return;
         }
 
         if(!variationNamePattern.test(input.name.trim())) {
-            alert("Variation name has illegal characters!");
+            showValidationPopup(
+                "Invalid Variation Name",
+                "Variation name contains illegal characters. Please use only letters, numbers, spaces, -, _, and & characters.",
+                "error"
+            );
             return;
         }
         
@@ -176,13 +271,32 @@ function ProductCreationPage() {
             setTaxGroups(data.taxes || []);
         } catch (error) {
             console.error('Error fetching taxes:', error);
-            alert(error);
+            showValidationPopup(
+                "Failed to Load Taxes",
+                "Could not load tax groups. Please refresh the page and try again.",
+                "error"
+            );
         }
     };
 
+    // Handle browser back button/refresh
+    useEffect(() => {
+        const handleBeforeUnload = (e) => {
+            if (hasUnsavedChanges) {
+                e.preventDefault();
+                e.returnValue = "You have unsaved changes. Are you sure you want to leave?";
+            }
+        };
+
+        window.addEventListener('beforeunload', handleBeforeUnload);
+        
+        return () => {
+            window.removeEventListener('beforeunload', handleBeforeUnload);
+        };
+    }, [hasUnsavedChanges]);
+
     useEffect(() => {
         fetchTaxes();
-        
     }, []);
 
     useEffect(() => {
@@ -199,201 +313,461 @@ function ProductCreationPage() {
         return () => document.removeEventListener("click", handleClickOutsideVarGroupInputPopup);
     }, [showVarGroupNameInput]);
 
+    const getValidationIcon = () => {
+        switch (validationType) {
+            case "error":
+                return <XCircle className="w-8 h-8 text-red-400" />;
+            case "warning":
+                return <AlertTriangle className="w-8 h-8 text-yellow-400" />;
+            case "info":
+                return <Info className="w-8 h-8 text-blue-400" />;
+            default:
+                return <AlertCircle className="w-8 h-8 text-slate-400" />;
+        }
+    };
+
+    const getValidationColor = () => {
+        switch (validationType) {
+            case "error":
+                return "from-red-500/20 to-red-600/20 border-red-500/30";
+            case "warning":
+                return "from-yellow-500/20 to-yellow-600/20 border-yellow-500/30";
+            case "info":
+                return "from-blue-500/20 to-blue-600/20 border-blue-500/30";
+            default:
+                return "from-slate-500/20 to-slate-600/20 border-slate-500/30";
+        }
+    };
+
+    const getButtonColor = () => {
+        switch (validationType) {
+            case "error":
+                return "bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700";
+            case "warning":
+                return "bg-gradient-to-r from-yellow-500 to-yellow-600 hover:from-yellow-600 hover:to-yellow-700";
+            case "info":
+                return "bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700";
+            default:
+                return "bg-gradient-to-r from-slate-500 to-slate-600 hover:from-slate-600 hover:to-slate-700";
+        }
+    };
+
     return (
-        <div>
-            <BackButton />
+        <div className="min-h-screen bg-gradient-to-br from-slate-700 via-slate-800 to-slate-900">
+            <div className="max-w-6xl mx-auto px-8 py-6">
+                <button
+                    onClick={handleBackClick}
+                    className="flex items-center text-slate-300 hover:text-white mb-6 transition-colors"
+                >
+                    <ArrowLeft className="w-5 h-5 mr-2" />
+                    Back to Products
+                </button>
 
-            <div className="flex justify-between items-center p-4 px-10">
-                <div>Product Creation</div>
-
-                <div className="flex space-x-4">
-                    {/* Disabled Disable Button */}
-                    <div className="relative inline-block text-left">
-                        <button
-                            disabled
-                            className="bg-gray-600 hover:bg-gray-700 active:bg-gray-800 text-white font-semibold px-6 py-2 rounded-lg transition border-2 border-black flex items-center"
+                {/* Header */}
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+                    <div>
+                        <h1 className="text-3xl font-bold text-white">Create New Product</h1>
+                        <p className="text-slate-300 mt-1">Add a new product to your catalog</p>
+                        {hasUnsavedChanges && (
+                            <div className="inline-flex items-center gap-2 bg-yellow-500/20 border border-yellow-400/30 rounded-lg px-3 py-1 mt-2">
+                                <AlertCircle className="w-3 h-3 text-yellow-300" />
+                                <span className="text-yellow-300 text-xs font-medium">You have unsaved changes</span>
+                            </div>
+                        )}
+                    </div>
+                    
+                    <div className="flex gap-3">
+                        <button 
+                            onClick={handleSaveProduct}
+                            disabled={isSubmitting}
+                            className="flex items-center gap-2 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white font-semibold px-6 py-3 rounded-xl transition-all duration-200 hover:shadow-lg hover:shadow-green-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                            Disable{" "}
-                            <span
-                                className="ml-8"
+                            {isSubmitting ? (
+                                <>
+                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                                    Saving...
+                                </>
+                            ) : (
+                                <>
+                                    <Save className="w-5 h-5" />
+                                    Save Product
+                                </>
+                            )}
+                        </button>
+                    </div>
+                </div>
+
+                {/* Basic Information Card */}
+                <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-6 mb-6">
+                    <h2 className="text-xl font-semibold text-white mb-4">Basic Information</h2>
+                    
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+                        <div>
+                            <label className="block text-sm font-medium text-slate-300 mb-2">
+                                Product Name*
+                            </label>
+                            <input
+                                type="text"
+                                className="w-full px-4 py-3 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition"
+                                placeholder="Enter product name"
+                                value={product.name}
+                                onChange={(e) => setProduct({ ...product, name: e.target.value })}
+                            />
+                        </div>
+                        
+                        <div>
+                            <label className="block text-sm font-medium text-slate-300 mb-2">
+                                Price*
+                            </label>
+                            <div className="relative">
+                                <input
+                                    type="number"
+                                    min={0.01}
+                                    step={0.01}
+                                    className="w-full px-4 py-3 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                    placeholder="0.00"
+                                    value={product.price}
+                                    onChange={(e) => {
+                                        const value = e.target.value;
+                                        // Prevent negative numbers and allow empty string
+                                        if (value === "" || parseFloat(value) >= 0) {
+                                          setProduct({ ...product, price: value === "" ? "" : parseFloat(value) });
+                                        }
+                                      }}
+                                    onKeyDown={(e) => {
+                                        // Prevent minus key
+                                        if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                                            e.preventDefault();
+                                        }
+                                    }}
+                                />
+                                <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">€</div>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label className="block text-sm font-medium text-slate-300 mb-2">
+                                Tax Group*
+                            </label>
+                            <select 
+                                onChange={(e) => setProduct({ ...product, taxRateId: e.target.value })} 
+                                value={product.taxRateId} 
+                                className="w-full px-4 py-3 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition cursor-pointer"
                             >
-                                &gt;
-                            </span>
+                                <option value="" className="bg-slate-800">Select tax group</option>
+                                {taxGroups.map((tg) => (
+                                    <option key={tg.id} value={tg.id} className="bg-slate-800">{tg.title} - {tg.value}%</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-slate-300 mb-2">
+                            Description
+                        </label>
+                        <textarea
+                            placeholder="Enter product description"
+                            className="w-full px-4 py-3 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition min-h-[120px] resize-none"
+                            value={product.description}
+                            onChange={(e) => setProduct({ ...product, description: e.target.value })}
+                        />
+                        <p className="text-slate-400 text-xs mt-2">{product.description.length}/500 characters</p>
+                    </div>
+                </div>
+
+                {/* Variation Groups */}
+                <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-6 mb-6">
+                    <div className="flex items-center justify-between mb-6">
+                        <div>
+                            <h2 className="text-xl font-semibold text-white">Variation Groups</h2>
+                            <p className="text-slate-300 text-sm mt-1">Add option groups for your product (e.g., Size, Color)</p>
+                        </div>
+                        
+                        <button 
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setShowVarGroupNameInput(true);
+                            }}
+                            className="flex items-center gap-2 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-semibold px-5 py-2.5 rounded-lg transition"
+                        >
+                            <Plus className="w-4 h-4" />
+                            Add Variation Group
                         </button>
                     </div>
 
+                    {product.variationGroups.length === 0 ? (
+                        <div className="bg-white/5 border border-white/10 rounded-xl p-8 text-center">
+                            <Settings className="w-12 h-12 text-slate-500 mx-auto mb-4" />
+                            <p className="text-slate-300 font-medium mb-2">No variation groups yet</p>
+                            <p className="text-slate-400 text-sm">Add variation groups to create product options like sizes or colors</p>
+                        </div>
+                    ) : (
+                        <div className="space-y-4">
+                            {product.variationGroups.map((group, groupIndex) => (
+                                <div key={groupIndex} className="bg-white/5 border border-white/10 rounded-xl p-5 relative">
+                                    {/* Delete group button */}
+                                    <button 
+                                        onClick={() => deleteVariationGroup(groupIndex)}
+                                        className="absolute -top-2 -right-2 w-8 h-8 bg-red-500 hover:bg-red-600 rounded-full flex items-center justify-center text-white shadow-lg transition"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
 
-                    <button onClick={handleSaveProduct} className="bg-green-600 hover:bg-green-700 active:bg-green-800 text-black font-semibold px-6 py-2 rounded-lg transition border-2 border-black cursor-pointer">
-                        Save
-                    </button>
+                                    <div className="flex items-center justify-between mb-4">
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500/20 to-blue-600/20 border border-blue-400/30 flex items-center justify-center">
+                                                <Settings className="w-5 h-5 text-blue-300" />
+                                            </div>
+                                            <h3 className="text-lg font-semibold text-white">{group.groupName}</h3>
+                                        </div>
+                                        
+                                        <div className="text-slate-400 text-sm">
+                                            {group.variations.length} variation{group.variations.length !== 1 ? 's' : ''}
+                                        </div>
+                                    </div>
+
+                                    {/* Variations list */}
+                                    {group.variations.length > 0 && (
+                                        <div className="mb-4">
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                                {group.variations.map((v, variationIndex) => (
+                                                    <div 
+                                                        key={variationIndex} 
+                                                        className="flex items-center justify-between bg-slate-700/30 border border-slate-500/30 rounded-lg px-4 py-3"
+                                                    >
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="w-6 h-6 rounded-md bg-slate-600/50 flex items-center justify-center">
+                                                                <Tag className="w-3 h-3 text-slate-300" />
+                                                            </div>
+                                                            <span className="text-white font-medium">{v.variationName}</span>
+                                                        </div>
+                                                        <div className="flex items-center gap-3">
+                                                            <span className="text-green-300 font-semibold">
+                                                                +{v.priceModifier.toFixed(2)} €
+                                                            </span>
+                                                            <button 
+                                                                onClick={() => deleteVariation(groupIndex, variationIndex)}
+                                                                className="text-red-400 hover:text-red-300 transition"
+                                                            >
+                                                                <X className="w-4 h-4" />
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Add variation form */}
+                                    <div className="bg-slate-700/30 border border-slate-500/30 rounded-lg p-4">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                            <div>
+                                                <label className="block text-sm font-medium text-slate-300 mb-2">
+                                                    Variation Name*
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    placeholder="Enter variation name"
+                                                    className="w-full px-4 py-2 bg-slate-600/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition"
+                                                    value={newVariationInputs[groupIndex]?.name || ""}
+                                                    onChange={(e) => setNewVariationInputs((prev) => ({
+                                                        ...prev,
+                                                        [groupIndex]: {
+                                                            ...prev[groupIndex],
+                                                            name: e.target.value
+                                                        }
+                                                    }))}
+                                                />
+                                            </div>
+                                            
+                                            <div>
+                                                <label className="block text-sm font-medium text-slate-300 mb-2">
+                                                    Price Modifier*
+                                                </label>
+                                                <div className="relative">
+                                                <input
+                                                    type="number"
+                                                    placeholder="0.00"
+                                                    min={0}  // This prevents negative values
+                                                    step={0.1}
+                                                    className="w-full px-4 py-2 bg-slate-600/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                                    value={newVariationInputs[groupIndex]?.priceModifier || ""}
+                                                    onChange={(e) => {
+                                                    const value = e.target.value;
+                                                    // Prevent negative numbers and allow empty string
+                                                    if (value === "" || parseFloat(value) >= 0) {
+                                                        setNewVariationInputs((prev) => ({
+                                                        ...prev,
+                                                        [groupIndex]: {
+                                                            ...prev[groupIndex],
+                                                            priceModifier: value
+                                                        }
+                                                        }));
+                                                    }
+                                                    }}
+                                                    onKeyDown={(e) => {
+                                                    // Prevent minus key
+                                                    if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                                                        e.preventDefault();
+                                                    }
+                                                    }}
+                                                />
+                                                    <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">€</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        
+                                        <button 
+                                            onClick={() => addVariation(groupIndex)}
+                                            className="w-full flex items-center justify-center gap-2 bg-slate-600/50 hover:bg-slate-600 border border-slate-500/30 text-slate-200 font-medium px-4 py-2.5 rounded-lg transition"
+                                        >
+                                            <Plus className="w-4 h-4" />
+                                            Add Variation to {group.groupName}
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                {/* Required fields note */}
+                <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4 mb-6">
+                    <div className="flex items-start gap-3">
+                        <AlertCircle className="w-5 h-5 text-blue-400 flex-shrink-0 mt-0.5" />
+                        <div>
+                            <p className="text-blue-300 font-medium mb-1">Required Fields</p>
+                            <p className="text-blue-400/80 text-sm">
+                                Fields marked with * are required. Make sure to fill them before saving.
+                            </p>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <div className="flex space-x-2 w-full px-10 mb-5">
-                <input
-                    type="text"
-                    className="w-78/100 px-3 py-2 border-2 border-black rounded-none"
-                    placeholder="Name*"
-                    value={product.name}
-                    onChange={(e) => setProduct({ ...product, name: e.target.value })}
-                />
-                
-                <input
-                    type="number"
-                    min={0.01}
-                    step={0.01}
-                    className="w-1/10 px-3 py-2 border-2 border-black rounded-none"
-                    placeholder="Price*"
-                    value={product.price}
-                    onChange={(e) => setProduct({ ...product, price: e.target.value === "" ? "" : parseFloat(e.target.value) })}
-                />
-                
-                <select onChange={(e) => setProduct({ ...product, taxRateId: e.target.value })} value={product.taxRateId} className="w-12/100 px-3 py-2 border-2 border-black rounded-none">
-                    <option value="" disabled hidden>
-                        Tax Group*
-                    </option>
-                    {taxGroups.map((tg) => (
-                        <option key={tg.id} value={tg.id}>{tg.title} - {tg.value}%</option>
-                    ))}
-                </select>
-            </div>
-
-            <div className="flex space-x-2 w-full px-10 mb-5">
-                <input
-                    type="text"
-                    placeholder="Description"
-                    className="w-full px-3 py-10 border-2 border-black rounded-none"
-                    value={product.description}
-                    onChange={(e) => setProduct({ ...product, description: e.target.value })}
-                />
-            </div>
-
-
-            <div className="px-10">
-                {product.variationGroups && product.variationGroups.map((group, groupIndex) => (
-                    <div key={groupIndex} className="bg-gray-300 p-6 relative rounded-none w-full relative mb-5 px-10">
-                    
-                        {/* Top-right red X */}
-                        <button onClick={() => deleteVariationGroup(groupIndex)}className="absolute -top-1 right-2 text-red-600 font-bold text-5xl hover:text-red-700">
-                            &times;
-                        </button>
-
-                        <div className="mb-4">
-                            <p className="font-semibold text-black">{group.groupName}:</p>
-                        </div>
-
-
-                        <div className="flex items-center space-x-2 w-full -mb-2">
-                            <div className="flex-1 px-3 py-2 text-black font-bold focus:outline-none">
-                                Variation
-                            </div>
-
-                            <div className="w-1/5 px-3 py-2 text-black font-bold focus:outline-none">
-                                Price Modifier
-                            </div>
-                        </div>
-                        
-                        <div className="flex flex-col space-y-3 mb-4">
-                            {group.variations.map((v, variationIndex) => (
-                                <div key={variationIndex} className="flex items-center space-x-2 w-full mb-2">
-                                    <div className="flex-1 px-5 py-2 text-black focus:outline-none">
-                                        {v.variationName}
-                                    </div>
-
-                                    <div className="w-1/5 px-15 py-2 text-black focus:outline-none">
-                                        + {v.priceModifier}
-                                    </div>
-
-                                    <button onClick={() => deleteVariation(groupIndex, variationIndex)} className="text-red-600 font-bold text-5xl hover:text-red-700 align-middle -mt-3">
-                                        &times;
-                                    </button>
-                                </div>
-                            ))}
-                            <div className="flex items-center space-x-2 w-full mb-4">
-
-                                <input
-                                    type="text"
-                                    placeholder="Variation*"
-                                    className="flex-1 px-3 py-2 bg-white text-black border-2 border-black rounded-none focus:outline-none"
-                                    value={newVariationInputs[groupIndex]?.name || ""}
-                                    onChange={(e) => setNewVariationInputs((prev) => ({
-                                        ...prev,
-                                        [groupIndex]: {
-                                            ...prev[groupIndex],
-                                            name: e.target.value
-                                        }
-                                    }))}
-                                />
-                                
-                                <input
-                                    type="number"
-                                    placeholder="Price Modifier*"
-                                    min={0}
-                                    step={0.1}
-                                    className="w-1/5 px-3 py-2 bg-white text-black border-2 border-black rounded-none focus:outline-none"
-                                    value={newVariationInputs[groupIndex]?.priceModifier || ""}
-                                    onChange={(e) => setNewVariationInputs((prev) => ({
-                                        ...prev,
-                                        [groupIndex]: {
-                                            ...prev[groupIndex],
-                                            priceModifier: e.target.value
-                                        }
-                                    }))}
-                                />
-                                
-                            </div>
-                        </div>
-                        
-
-                        <button onClick={() => addVariation(groupIndex)} className="w-full bg-gray-200 hover:bg-gray-400 text-gray-800 font-semibold px-4 py-3 rounded transition border-2 shadow-md">
-                            + Add Variation
-                        </button>
-                    </div>
-                ))}
-            </div>
-
-            <div className="w-full px-10">
-                <button onClick={(e) => {
-                    e.stopPropagation(); // Prevent the outside click handler
-                    setShowVarGroupNameInput(true);
-                }}
-                className="w-full border-2 border-black bg-orange-100 text-black font-semibold px-4 py-3 rounded-md hover:bg-orange-200 transition duration-300">
-                    + Add Variation Group
-                </button>
-            </div>
-
+            {/* Variation Group Name Modal */}
             {showVarGroupNameInput && (
-                <div className="fixed inset-0 flex items-center justify-center bg-black/50 z-50">
-                    <div ref={varGroupNameInputRef} className="bg-white w-full max-w-md mx-4 rounded-2xl p-6 shadow-xl">
-                        <h2 className="text-xl font-semibold mb-4">New Variation Group</h2>
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
+                    <div 
+                        ref={varGroupNameInputRef}
+                        className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30 p-6"
+                    >
+                        <h2 className="font-bold text-xl text-white text-center mb-2">
+                            New Variation Group
+                        </h2>
+                        <p className="text-slate-300 text-sm text-center mb-6">
+                            Enter a name for the variation group (e.g., Size, Color, Type)
+                        </p>
 
-                        <input
-                            type="text"
-                            placeholder="Enter variation group name"
-                            className="w-full border border-gray-300 rounded-xl p-3 mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            value={newGroupName}
-                            onChange={(e) => setNewGroupName(e.target.value)}
-                        />
+                        <div className="mb-6">
+                            <input
+                                type="text"
+                                placeholder="Enter variation group name"
+                                className="w-full px-4 py-3 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white text-lg font-medium focus:outline-none focus:border-slate-400 transition"
+                                value={newGroupName}
+                                onChange={(e) => setNewGroupName(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && addVariationGroup()}
+                                autoFocus
+                            />
+                        </div>
 
-                        <div className="flex justify-end gap-3">
+                        <div className="flex gap-3">
                             <button
                                 onClick={closeGroupNameSubmit}
-                                className="px-4 py-2 rounded-xl border border-gray-300 hover:bg-gray-500 transition duration-300"
+                                className="flex-1 px-5 py-3 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500"
                             >
                                 Cancel
                             </button>
-
                             <button
-                                onClick={() => addVariationGroup()}
-                                className="px-4 py-2 rounded-xl bg-green-600 text-white hover:bg-green-800 transition duration-300"
+                                onClick={addVariationGroup}
+                                className="flex-1 px-5 py-3 font-semibold text-white transition rounded-lg bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700"
                             >
-                                Add
+                                Add Group
                             </button>
                         </div>
                     </div>
                 </div>
-            )};
-            
+            )}
+
+            {/* Discard Changes Modal */}
+            {showDiscardModal && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[70] p-4">
+                    <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30 p-6">
+                        <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-yellow-500/20 flex items-center justify-center">
+                            <AlertTriangle className="w-6 h-6 text-yellow-400" />
+                        </div>
+                        
+                        <h2 className="text-xl font-semibold text-white text-center mb-2">
+                            Unsaved Changes
+                        </h2>
+                        
+                        <p className="text-slate-300 text-center mb-6">
+                            You have unsaved changes. Are you sure you want to leave? All changes will be lost.
+                        </p>
+
+                        <div className="bg-white/5 rounded-lg p-4 mb-6">
+                            <p className="text-slate-300 text-sm font-medium mb-2">Changes that will be lost:</p>
+                            <ul className="text-slate-400 text-sm space-y-1">
+                                {product.name.trim() && <li className="flex items-center gap-2">• Product name</li>}
+                                {product.price && <li className="flex items-center gap-2">• Price: {product.price} €</li>}
+                                {product.taxRateId && <li className="flex items-center gap-2">• Tax group selected</li>}
+                                {product.description.trim() && <li className="flex items-center gap-2">• Description ({product.description.length} chars)</li>}
+                                {product.variationGroups.length > 0 && (
+                                    <li className="flex items-center gap-2">• {product.variationGroups.length} variation group(s)</li>
+                                )}
+                            </ul>
+                        </div>
+                        
+                        <div className="flex gap-3">
+                            <button
+                                onClick={() => setShowDiscardModal(false)}
+                                className="flex-1 px-5 py-3 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500"
+                            >
+                                Continue Editing
+                            </button>
+                            <button
+                                onClick={handleDiscardAndGoBack}
+                                className="flex-1 px-5 py-3 font-semibold text-white transition rounded-lg bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700"
+                            >
+                                Discard & Leave
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Validation Modal */}
+            {showValidationModal && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[80] p-4">
+                    <div className={`bg-gradient-to-br ${getValidationColor()} backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border p-6`}>
+                        <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-white/10 flex items-center justify-center">
+                            {getValidationIcon()}
+                        </div>
+                        
+                        <h2 className="text-xl font-semibold text-white text-center mb-4">
+                            {validationTitle}
+                        </h2>
+                        
+                        <div className="bg-white/5 rounded-lg p-4 mb-6">
+                            <p className="text-slate-200 whitespace-pre-line text-sm leading-relaxed">
+                                {validationMessage}
+                            </p>
+                        </div>
+                        
+                        <div className="flex gap-3">
+                            <button
+                                onClick={() => setShowValidationModal(false)}
+                                className={`flex-1 px-5 py-3 font-semibold text-white transition rounded-lg ${getButtonColor()}`}
+                            >
+                                {validationType === "error" ? "OK" : 
+                                 validationType === "warning" ? "Understand" : 
+                                 "Got it"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }
