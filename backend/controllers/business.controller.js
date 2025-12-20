@@ -12,22 +12,22 @@ const roleHierarchy = {
 // BUSINESS_ADMIN creates and becomes the owner (owner field stores their ID as string)
 export const createBusiness = async (req, res) => {
     try {
-        const { 
-            businessName, 
-            country, 
-            address, 
-            businessEmail, 
+        const {
+            businessName,
+            country,
+            address,
+            businessEmail,
             phoneNumber
         } = req.body;
 
         if (!req.user) {
-            logWarn('Unauthorized createBusiness attempt', { 
-                ip: req.ip 
+            logWarn('Unauthorized createBusiness attempt', {
+                ip: req.ip
             });
             return res.status(401).json({ error: "Unauthorized" });
         }
         if (req.user.role !== 'BUSINESS_ADMIN') {
-            logWarn('Forbidden business creation attempt', { 
+            logWarn('Forbidden business creation attempt', {
                 userId: req.user.id,
                 userRole: req.user.role,
                 email: req.user.email
@@ -36,7 +36,7 @@ export const createBusiness = async (req, res) => {
         }
 
         if (!businessName || !country || !address || !businessEmail || !phoneNumber) {
-            logWarn('Business creation failed - missing required fields', { 
+            logWarn('Business creation failed - missing required fields', {
                 userId: req.user.id,
                 email: req.user.email,
                 providedFields: {
@@ -59,7 +59,7 @@ export const createBusiness = async (req, res) => {
             where: { email: businessEmail }
         });
         if (existingBusiness) {
-            logWarn('Business creation failed - email already exists', { 
+            logWarn('Business creation failed - email already exists', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessEmail: businessEmail,
@@ -75,7 +75,7 @@ export const createBusiness = async (req, res) => {
                 address,
                 email: businessEmail,
                 phoneNumber,
-                owner: req.user.id 
+                owner: req.user.id
             }
         });
 
@@ -96,7 +96,7 @@ export const createBusiness = async (req, res) => {
             }
         });
 
-        logInfo('Business created successfully', { 
+        logInfo('Business created successfully', {
             businessId: business.id,
             businessName: business.name,
             ownerId: req.user.id,
@@ -113,7 +113,7 @@ export const createBusiness = async (req, res) => {
         });
 
     } catch (error) {
-        logError('Error in createBusiness controller', error, { 
+        logError('Error in createBusiness controller', error, {
             userId: req.user?.id,
             email: req.user?.email
         });
@@ -124,8 +124,8 @@ export const createBusiness = async (req, res) => {
 export const getAllBusinesses = async (req, res) => {
     try {
         if (!req.user) {
-            logWarn('Unauthorized getAllBusinesses attempt', { 
-                ip: req.ip 
+            logWarn('Unauthorized getAllBusinesses attempt', {
+                ip: req.ip
             });
             return res.status(401).json({ error: "Unauthorized" });
         }
@@ -151,7 +151,7 @@ export const getAllBusinesses = async (req, res) => {
                             email: true
                         }
                     });
-                    
+
                     // Calculate employee count excluding the owner
                     const employeeCount = await prisma.user.count({
                         where: {
@@ -161,7 +161,7 @@ export const getAllBusinesses = async (req, res) => {
                             }
                         }
                     });
-                    
+
                     return {
                         ...business,
                         owner: owner || null,
@@ -174,7 +174,7 @@ export const getAllBusinesses = async (req, res) => {
 
             businesses = businessesWithOwners;
 
-            logInfo('Super admin retrieved all businesses', { 
+            logInfo('Super admin retrieved all businesses', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessCount: businesses.length
@@ -201,7 +201,7 @@ export const getAllBusinesses = async (req, res) => {
                             }
                         }
                     });
-                    
+
                     return {
                         ...business,
                         owner: {
@@ -219,14 +219,52 @@ export const getAllBusinesses = async (req, res) => {
 
             businesses = businessesWithOwners;
 
-            logInfo('Business admin retrieved their businesses', { 
+            logInfo('Business admin retrieved their businesses', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessCount: businesses.length
             });
 
+        } else if (req.user.role === 'MANAGER' || req.user.role === 'WORKER') {
+            if (!req.user.businessId) {
+                return res.status(200).json({ businesses: [] });
+            }
+
+            const business = await prisma.business.findUnique({
+                where: { id: req.user.businessId }
+            });
+
+            if (business) {
+                // Get owner details
+                const owner = await prisma.user.findUnique({
+                    where: { id: business.owner },
+                    select: {
+                        id: true,
+                        name: true,
+                        surname: true,
+                        email: true
+                    }
+                });
+
+                const employeeCount = await prisma.user.count({
+                    where: {
+                        businessId: business.id,
+                        NOT: { id: business.owner }
+                    }
+                });
+
+                businesses = [{
+                    ...business,
+                    owner: owner || null,
+                    _count: { users: employeeCount }
+                }];
+            } else {
+                businesses = [];
+            }
+
+
         } else {
-            logWarn('Forbidden getAllBusinesses attempt', { 
+            logWarn('Forbidden getAllBusinesses attempt', {
                 userId: req.user.id,
                 userRole: req.user.role,
                 email: req.user.email
@@ -236,7 +274,7 @@ export const getAllBusinesses = async (req, res) => {
 
         res.status(200).json({ businesses });
     } catch (error) {
-        logError('Error in getAllBusinesses controller', error, { 
+        logError('Error in getAllBusinesses controller', error, {
             userId: req.user?.id,
             email: req.user?.email
         });
@@ -249,20 +287,20 @@ export const getBusinessById = async (req, res) => {
         const { id } = req.params;
 
         if (!req.user) {
-            logWarn('Unauthorized getBusinessById attempt', { 
+            logWarn('Unauthorized getBusinessById attempt', {
                 businessId: id,
-                ip: req.ip 
+                ip: req.ip
             });
             return res.status(401).json({ error: "Unauthorized" });
         }
 
         const whereClause = { id };
-        
+
         // Business admins can only view businesses they own
         if (req.user.role === 'BUSINESS_ADMIN') {
             whereClause.owner = req.user.id;
         } else if (req.user.role !== 'SUPER_ADMIN') {
-            logWarn('Forbidden getBusinessById attempt', { 
+            logWarn('Forbidden getBusinessById attempt', {
                 userId: req.user.id,
                 userRole: req.user.role,
                 email: req.user.email,
@@ -289,7 +327,7 @@ export const getBusinessById = async (req, res) => {
         });
 
         if (!business) {
-            logWarn('Business not found or access denied', { 
+            logWarn('Business not found or access denied', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessId: id
@@ -307,7 +345,7 @@ export const getBusinessById = async (req, res) => {
             }
         });
 
-        logInfo('Business retrieved successfully', { 
+        logInfo('Business retrieved successfully', {
             userId: req.user.id,
             email: req.user.email,
             businessId: id,
@@ -315,14 +353,14 @@ export const getBusinessById = async (req, res) => {
             userCount: business.users?.length || 0
         });
 
-        res.status(200).json({ 
+        res.status(200).json({
             business: {
                 ...business,
                 owner
             }
         });
     } catch (error) {
-        logError('Error in getBusinessById controller', error, { 
+        logError('Error in getBusinessById controller', error, {
             userId: req.user?.id,
             email: req.user?.email,
             businessId: req.params.id
@@ -337,20 +375,20 @@ export const updateBusiness = async (req, res) => {
         const { name, country, address, email, phoneNumber } = req.body;
 
         if (!req.user) {
-            logWarn('Unauthorized updateBusiness attempt', { 
+            logWarn('Unauthorized updateBusiness attempt', {
                 businessId: id,
-                ip: req.ip 
+                ip: req.ip
             });
             return res.status(401).json({ error: "Unauthorized" });
         }
 
         const whereClause = { id };
-        
+
         // Business admins can only update businesses they own
         if (req.user.role === 'BUSINESS_ADMIN') {
             whereClause.owner = req.user.id;
         } else if (req.user.role !== 'SUPER_ADMIN') {
-            logWarn('Forbidden updateBusiness attempt', { 
+            logWarn('Forbidden updateBusiness attempt', {
                 userId: req.user.id,
                 userRole: req.user.role,
                 email: req.user.email,
@@ -364,7 +402,7 @@ export const updateBusiness = async (req, res) => {
         });
 
         if (!business) {
-            logWarn('Business not found or access denied for update', { 
+            logWarn('Business not found or access denied for update', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessId: id
@@ -387,7 +425,7 @@ export const updateBusiness = async (req, res) => {
             });
 
             if (existingBusiness) {
-                logWarn('Business update failed - email already exists', { 
+                logWarn('Business update failed - email already exists', {
                     userId: req.user.id,
                     email: req.user.email,
                     businessId: id,
@@ -410,7 +448,7 @@ export const updateBusiness = async (req, res) => {
             data: updateData
         });
 
-        logInfo('Business updated successfully', { 
+        logInfo('Business updated successfully', {
             userId: req.user.id,
             email: req.user.email,
             businessId: id,
@@ -424,7 +462,7 @@ export const updateBusiness = async (req, res) => {
         });
 
     } catch (error) {
-        logError('Error in updateBusiness controller', error, { 
+        logError('Error in updateBusiness controller', error, {
             userId: req.user?.id,
             email: req.user?.email,
             businessId: req.params.id
@@ -438,20 +476,20 @@ export const deleteBusiness = async (req, res) => {
         const { id } = req.params;
 
         if (!req.user) {
-            logWarn('Unauthorized deleteBusiness attempt', { 
+            logWarn('Unauthorized deleteBusiness attempt', {
                 businessId: id,
-                ip: req.ip 
+                ip: req.ip
             });
             return res.status(401).json({ error: "Unauthorized" });
         }
 
         const whereClause = { id };
-        
+
         // Business admins can only delete businesses they own
         if (req.user.role === 'BUSINESS_ADMIN') {
-            whereClause.owner = req.user.id; 
+            whereClause.owner = req.user.id;
         } else if (req.user.role !== 'SUPER_ADMIN') {
-            logWarn('Forbidden deleteBusiness attempt', { 
+            logWarn('Forbidden deleteBusiness attempt', {
                 userId: req.user.id,
                 userRole: req.user.role,
                 email: req.user.email,
@@ -475,7 +513,7 @@ export const deleteBusiness = async (req, res) => {
         });
 
         if (!business) {
-            logWarn('Business not found or access denied for deletion', { 
+            logWarn('Business not found or access denied for deletion', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessId: id
@@ -484,21 +522,21 @@ export const deleteBusiness = async (req, res) => {
         }
 
         // Check if business has any data
-        const hasData = business._count.users > 0 || 
-                       business._count.products > 0 || 
-                       business._count.orders > 0 || 
-                       business._count.reservations > 0;
+        const hasData = business._count.users > 0 ||
+            business._count.products > 0 ||
+            business._count.orders > 0 ||
+            business._count.reservations > 0;
 
         if (hasData) {
-            logWarn('Business deletion blocked - has existing data', { 
+            logWarn('Business deletion blocked - has existing data', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessId: id,
                 businessName: business.name,
                 counts: business._count
             });
-            return res.status(400).json({ 
-                error: "Cannot delete business with existing users, products, orders, or reservations. Please remove all associated data first." 
+            return res.status(400).json({
+                error: "Cannot delete business with existing users, products, orders, or reservations. Please remove all associated data first."
             });
         }
 
@@ -506,7 +544,7 @@ export const deleteBusiness = async (req, res) => {
             where: { id }
         });
 
-        logInfo('Business deleted successfully', { 
+        logInfo('Business deleted successfully', {
             userId: req.user.id,
             email: req.user.email,
             businessId: id,
@@ -518,7 +556,7 @@ export const deleteBusiness = async (req, res) => {
         });
 
     } catch (error) {
-        logError('Error in deleteBusiness controller', error, { 
+        logError('Error in deleteBusiness controller', error, {
             userId: req.user?.id,
             email: req.user?.email,
             businessId: req.params.id
@@ -532,9 +570,9 @@ export const getBusinessUsers = async (req, res) => {
         const { id } = req.params;
 
         if (!req.user) {
-            logWarn('Unauthorized getBusinessUsers attempt', { 
+            logWarn('Unauthorized getBusinessUsers attempt', {
                 businessId: id,
-                ip: req.ip 
+                ip: req.ip
             });
             return res.status(401).json({ error: "Unauthorized" });
         }
@@ -544,7 +582,7 @@ export const getBusinessUsers = async (req, res) => {
         });
 
         if (!business) {
-            logWarn('Business not found for getBusinessUsers', { 
+            logWarn('Business not found for getBusinessUsers', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessId: id
@@ -552,12 +590,12 @@ export const getBusinessUsers = async (req, res) => {
             return res.status(404).json({ error: "Business not found" });
         }
 
-        const hasAccess = 
-            req.user.role === 'SUPER_ADMIN' || 
+        const hasAccess =
+            req.user.role === 'SUPER_ADMIN' ||
             (req.user.role === 'BUSINESS_ADMIN' && business.owner === req.user.id);
 
         if (!hasAccess) {
-            logWarn('Forbidden getBusinessUsers attempt', { 
+            logWarn('Forbidden getBusinessUsers attempt', {
                 userId: req.user.id,
                 userRole: req.user.role,
                 email: req.user.email,
@@ -592,11 +630,11 @@ export const getBusinessUsers = async (req, res) => {
             }
         });
 
-        const sortedUsers = users.sort((a, b) => 
+        const sortedUsers = users.sort((a, b) =>
             roleHierarchy[b.role] - roleHierarchy[a.role]
         );
 
-        logInfo('Business users retrieved successfully', { 
+        logInfo('Business users retrieved successfully', {
             userId: req.user.id,
             email: req.user.email,
             businessId: id,
@@ -605,7 +643,7 @@ export const getBusinessUsers = async (req, res) => {
 
         res.status(200).json({ users: sortedUsers });
     } catch (error) {
-        logError('Error in getBusinessUsers controller', error, { 
+        logError('Error in getBusinessUsers controller', error, {
             userId: req.user?.id,
             email: req.user?.email,
             businessId: req.params.id
@@ -620,15 +658,15 @@ export const transferBusinessOwnership = async (req, res) => {
         const { newOwnerId } = req.body;
 
         if (!req.user) {
-            logWarn('Unauthorized transferBusinessOwnership attempt', { 
+            logWarn('Unauthorized transferBusinessOwnership attempt', {
                 businessId: id,
-                ip: req.ip 
+                ip: req.ip
             });
             return res.status(401).json({ error: "Unauthorized" });
         }
 
         if (!newOwnerId) {
-            logWarn('Transfer ownership failed - missing new owner ID', { 
+            logWarn('Transfer ownership failed - missing new owner ID', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessId: id
@@ -641,7 +679,7 @@ export const transferBusinessOwnership = async (req, res) => {
         });
 
         if (!business) {
-            logWarn('Business not found for ownership transfer', { 
+            logWarn('Business not found for ownership transfer', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessId: id
@@ -651,7 +689,7 @@ export const transferBusinessOwnership = async (req, res) => {
 
         // Only super admin can transfer
         if (req.user.role !== 'SUPER_ADMIN') {
-            logWarn('Forbidden transferBusinessOwnership attempt', { 
+            logWarn('Forbidden transferBusinessOwnership attempt', {
                 userId: req.user.id,
                 userRole: req.user.role,
                 email: req.user.email,
@@ -662,7 +700,7 @@ export const transferBusinessOwnership = async (req, res) => {
 
         // Can't transfer to yourself (current owner)
         if (newOwnerId === business.owner) {
-            logWarn('Transfer ownership failed - same owner', { 
+            logWarn('Transfer ownership failed - same owner', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessId: id,
@@ -677,7 +715,7 @@ export const transferBusinessOwnership = async (req, res) => {
         });
 
         if (!newOwner) {
-            logWarn('Transfer ownership failed - new owner not found', { 
+            logWarn('Transfer ownership failed - new owner not found', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessId: id,
@@ -687,7 +725,7 @@ export const transferBusinessOwnership = async (req, res) => {
         }
 
         if (newOwner.role !== 'BUSINESS_ADMIN') {
-            logWarn('Transfer ownership failed - new owner not business admin', { 
+            logWarn('Transfer ownership failed - new owner not business admin', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessId: id,
@@ -730,7 +768,7 @@ export const transferBusinessOwnership = async (req, res) => {
             }
         });
 
-        logInfo('Business ownership transferred successfully', { 
+        logInfo('Business ownership transferred successfully', {
             userId: req.user.id,
             email: req.user.email,
             businessId: id,
@@ -749,7 +787,7 @@ export const transferBusinessOwnership = async (req, res) => {
         });
 
     } catch (error) {
-        logError('Error in transferBusinessOwnership controller', error, { 
+        logError('Error in transferBusinessOwnership controller', error, {
             userId: req.user?.id,
             email: req.user?.email,
             businessId: req.params.id
@@ -763,9 +801,9 @@ export const getBusinessPlaces = async (req, res) => {
         const { businessId } = req.params;
 
         if (!req.user) {
-            logWarn('Unauthorized getBusinessPlaces attempt', { 
+            logWarn('Unauthorized getBusinessPlaces attempt', {
                 businessId,
-                ip: req.ip 
+                ip: req.ip
             });
             return res.status(401).json({ error: "Unauthorized" });
         }
@@ -775,7 +813,7 @@ export const getBusinessPlaces = async (req, res) => {
         });
 
         if (!business) {
-            logWarn('Business not found for getBusinessPlaces', { 
+            logWarn('Business not found for getBusinessPlaces', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessId
@@ -783,13 +821,13 @@ export const getBusinessPlaces = async (req, res) => {
             return res.status(404).json({ error: "Business not found" });
         }
 
-        const hasAccess = 
-            req.user.role === 'SUPER_ADMIN' || 
+        const hasAccess =
+            req.user.role === 'SUPER_ADMIN' ||
             (req.user.role === 'BUSINESS_ADMIN' && business.owner === req.user.id) ||
             req.user.businessId === businessId;
 
         if (!hasAccess) {
-            logWarn('Forbidden getBusinessPlaces attempt', { 
+            logWarn('Forbidden getBusinessPlaces attempt', {
                 userId: req.user.id,
                 userRole: req.user.role,
                 email: req.user.email,
@@ -803,7 +841,7 @@ export const getBusinessPlaces = async (req, res) => {
             orderBy: { placeName: "asc" },
         });
 
-        logInfo('Business places retrieved successfully', { 
+        logInfo('Business places retrieved successfully', {
             userId: req.user.id,
             email: req.user.email,
             businessId,
@@ -812,7 +850,7 @@ export const getBusinessPlaces = async (req, res) => {
 
         res.json({ places });
     } catch (error) {
-        logError('Error in getBusinessPlaces controller', error, { 
+        logError('Error in getBusinessPlaces controller', error, {
             userId: req.user?.id,
             email: req.user?.email,
             businessId: req.params.businessId
@@ -826,34 +864,34 @@ export const getStaffMonthlyTips = async (req, res) => {
         const { id: businessId } = req.params;
 
         if (!req.user) {
-            logWarn('Unauthorized getStaffMonthlyTips attempt', { 
+            logWarn('Unauthorized getStaffMonthlyTips attempt', {
                 businessId,
-                ip: req.ip 
+                ip: req.ip
             });
             return res.status(401).json({ error: "Unauthorized" });
         }
-        
+
         const business = await prisma.business.findUnique({
             where: { id: businessId },
             select: { id: true, owner: true }
         });
 
         if (!business) {
-            logWarn('Business not found for getStaffMonthlyTips', { 
+            logWarn('Business not found for getStaffMonthlyTips', {
                 userId: req.user.id,
                 email: req.user.email,
                 businessId
             });
             return res.status(404).json({ error: "Business not found" });
         }
-        
+
         const hasAccess =
             req.user.role === "SUPER_ADMIN" ||
             (req.user.role === "BUSINESS_ADMIN" && business.owner === req.user.id) ||
             (req.user.role === "MANAGER" && req.user.businessId === businessId);
 
         if (!hasAccess) {
-            logWarn('Forbidden getStaffMonthlyTips attempt', { 
+            logWarn('Forbidden getStaffMonthlyTips attempt', {
                 userId: req.user.id,
                 userRole: req.user.role,
                 email: req.user.email,
@@ -861,11 +899,11 @@ export const getStaffMonthlyTips = async (req, res) => {
             });
             return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
         }
-        
+
         const now = new Date();
         const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
         const startOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-        
+
         const workers = await prisma.user.findMany({
             where: {
                 businessId,
@@ -879,7 +917,7 @@ export const getStaffMonthlyTips = async (req, res) => {
                 salary: true
             }
         });
-        
+
         const tipsAgg = await prisma.orderPayment.groupBy({
             by: ["orderId"],
             where: {
@@ -896,11 +934,11 @@ export const getStaffMonthlyTips = async (req, res) => {
                 tip: true
             }
         });
-        
+
         const tipsByOrder = new Map(
             tipsAgg.map(t => [t.orderId, Number(t._sum.tip)])
         );
-        
+
         const orders = await prisma.order.findMany({
             where: {
                 businessId,
@@ -914,7 +952,7 @@ export const getStaffMonthlyTips = async (req, res) => {
                 userId: true
             }
         });
-        
+
         const tipsByUser = {};
         for (const order of orders) {
             const tip = tipsByOrder.get(order.id);
@@ -923,7 +961,7 @@ export const getStaffMonthlyTips = async (req, res) => {
             tipsByUser[order.userId] =
                 (tipsByUser[order.userId] || 0) + tip;
         }
-        
+
         const result = workers.map(worker => ({
             id: worker.id,
             name: worker.name,
@@ -933,7 +971,7 @@ export const getStaffMonthlyTips = async (req, res) => {
             monthlyTips: tipsByUser[worker.id] || 0
         }));
 
-        logInfo('Staff monthly tips retrieved successfully', { 
+        logInfo('Staff monthly tips retrieved successfully', {
             userId: req.user.id,
             email: req.user.email,
             businessId,
@@ -946,7 +984,7 @@ export const getStaffMonthlyTips = async (req, res) => {
         });
 
     } catch (error) {
-        logError('Error in getStaffMonthlyTips controller', error, { 
+        logError('Error in getStaffMonthlyTips controller', error, {
             userId: req.user?.id,
             email: req.user?.email,
             businessId: req.params.id
