@@ -50,6 +50,11 @@
     TERMINATED
   }
 
+  enum BusinessSector {
+    CATERING
+    BEAUTY
+  }
+
   //// MODELS ///////////////////////////////////////////////////////
 
   model Business {
@@ -60,6 +65,7 @@
     owner       String
     email       String @unique
     phoneNumber String
+    sector      BusinessSector
 
     users        User[]
     products     Product[]
@@ -83,6 +89,7 @@
     password         String
     firstLogin       Boolean
 
+    products     Product[]
     orders       Order[]
     reservations Reservation[]
   }
@@ -113,15 +120,17 @@
   }
 
   model Product {
-    id          String        @id @default(uuid())
-    business    Business      @relation(fields: [businessId], references: [id])
-    businessId  String
-    tax         TaxRate       @relation(fields: [taxRateId], references: [id])
-    taxRateId   String
-    price       Decimal       @db.Decimal(12, 4)
-    name        String
-    description String?
-    status      ProductStatus
+    id            String        @id @default(uuid())
+    business      Business      @relation(fields: [businessId], references: [id])
+    businessId    String
+    tax           TaxRate       @relation(fields: [taxRateId], references: [id])
+    taxRateId     String
+    price         Decimal       @db.Decimal(12, 4)
+    name          String
+    description   String?
+    status        ProductStatus
+    performedBy   User?         @relation(fields: [performedById], references: [id])
+    performedById String?
 
     variationGroups ProductVariationGroup[]
     orderItems      OrderItem[]

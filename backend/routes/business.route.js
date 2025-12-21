@@ -9,7 +9,8 @@ import {
     getBusinessUsers,
     transferBusinessOwnership,
     getBusinessPlaces,
-    getStaffMonthlyTips
+    getStaffMonthlyTips,
+    getBusinessSectorByUser
 } from "../controllers/business.controller.js";
 
 
@@ -23,6 +24,7 @@ router.get(
     getStaffMonthlyTips
 );
 
+router.get("/sector", getBusinessSectorByUser);
 router.post("/", createBusiness);
 router.get("/", getAllBusinesses);
 router.get("/:id", getBusinessById);
