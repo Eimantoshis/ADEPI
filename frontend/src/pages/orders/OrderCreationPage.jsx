@@ -555,6 +555,9 @@ function OrderCreationPage() {
       });
       setShowConfirmPayment(false);
       setShowReceipt(true);
+
+      setOrderItems([]);
+      setPendingPayment(null);
     } catch (err) {
       console.error("Error confirming payment:", err);
     }
