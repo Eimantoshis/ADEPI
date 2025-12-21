@@ -92,7 +92,7 @@ function App() {
             <Route path="/orders" element={<OrderMainPage />} />
             <Route path="/orders/create" element={<OrderCreationPage />} />
             <Route path="/orders/:id" element={<OrderCreationPage />} />
-            <Route path="/discounts" element={<DiscountMainPage />}/>
+            <Route path="/discounts" element={<DiscountMainPage user={user}/>}/>
             <Route path="/discounts/create" element={<DiscountCreationPage user={user} />}/>
             <Route path="/discounts/edit/:id" element={<DiscountCreationPage user={user} />} />
             <Route path="/orders/closed" element={<ClosedOrdersPage />} />

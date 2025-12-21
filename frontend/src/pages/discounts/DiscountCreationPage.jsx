@@ -29,42 +29,29 @@ const DiscountCreationPage = ({ user }) => {
   
   const today = new Date().toISOString().split("T")[0];
 
-  // Check if user is a manager (should not see business selector)
   const isManager = user?.role === 'MANAGER';
   const isBusinessAdmin = user?.role === 'BUSINESS_ADMIN';
 
-  // Fetch businesses and auto-select for managers
   useEffect(() => {
+    if (isManager && user?.employerBusiness?.id) {
+      
+      setSelectedBusinessId(user.employerBusiness.id);
+      setSelectedBusinessName(user.employerBusiness.name);
+    }
+  }, [isManager, user?.employerBusiness?.id, user?.employerBusiness?.name]);
+
+  useEffect(() => {
+    if (!isBusinessAdmin) return;
+
     const fetchBusinesses = async () => {
       try {
-        const res = await fetch('/api/business', {
-          credentials: 'include'
-        });
+        const res = await fetch('/api/business', { credentials: 'include' });
         const data = await res.json();
         if (res.ok) {
           setBusinesses(data.businesses || []);
           
-          // For managers, auto-select their business immediately
-          if (isManager && user?.businessId) {
-            const userBusiness = data.businesses?.find(b => b.id === user.businessId);
-            if (userBusiness) {
-              setSelectedBusinessId(userBusiness.id);
-              setSelectedBusinessName(userBusiness.name);
-            } else {
-              // If business not in list, still set the IDs from user
-              setSelectedBusinessId(user.businessId);
-              // Fetch business name separately if needed
-              fetch(`/api/business/${user.businessId}`, { credentials: 'include' })
-                .then(r => r.json())
-                .then(d => {
-                  if (d.business) {
-                    setSelectedBusinessName(d.business.name);
-                  }
-                });
-            }
-          }
-          // For business admins with only one business, auto-select it
-          else if (isBusinessAdmin && data.businesses?.length === 1) {
+          // Auto-select if only one business
+          if (data.businesses?.length === 1) {
             setSelectedBusinessId(data.businesses[0].id);
             setSelectedBusinessName(data.businesses[0].name);
           }
@@ -75,7 +62,7 @@ const DiscountCreationPage = ({ user }) => {
     };
 
     fetchBusinesses();
-  }, [isManager, isBusinessAdmin, user]);
+  }, [isBusinessAdmin]);
 
   // Fetch discount data
   useEffect(() => {
@@ -94,8 +81,8 @@ const DiscountCreationPage = ({ user }) => {
           setEndDate(discount.endDate?.slice(0, 10) || '');
           setApplyToIndividual(discount.individualItemDiscount);
           
-          // Set business (only if not already set by manager auto-select)
-          if (discount.businessId && !selectedBusinessId) {
+          // Set business (only for business admin who might be editing different business)
+          if (discount.businessId && isBusinessAdmin && !selectedBusinessId) {
             setSelectedBusinessId(discount.businessId);
             const business = businesses.find(b => b.id === discount.businessId);
             if (business) setSelectedBusinessName(business.name);
@@ -114,26 +101,22 @@ const DiscountCreationPage = ({ user }) => {
       }
     };
 
-    if (businesses.length > 0 || isManager) {
+    // Wait for businesses to load for business admin
+    if ((isBusinessAdmin && businesses.length > 0) || isManager) {
       fetchDiscount();
     }
-  }, [discountId, businesses, isManager, selectedBusinessId]);
+  }, [discountId, businesses, isManager, isBusinessAdmin, selectedBusinessId]);
 
   useEffect(() => {
     const fetchProducts = async () => {
-      if (!selectedBusinessId) {
-        console.log('No business selected, skipping product fetch');
-        return;
-      }
+      if (!selectedBusinessId) return;
       
-      console.log('Fetching products for business:', selectedBusinessId);
       setLoadingProducts(true);
       try {
         const res = await fetch(`/api/products/business/${selectedBusinessId}`, {
           credentials: 'include'
         });
         const data = await res.json();
-        console.log('Products fetched:', data.products?.length || 0, data.products);
         setProducts(data.products || []);
       } 
       catch (err) {
@@ -144,11 +127,9 @@ const DiscountCreationPage = ({ user }) => {
       }
     };
   
-    // Fetch products when individual is toggled ON and we have a business
     if (applyToIndividual && selectedBusinessId) {
       fetchProducts();
     } else if (!applyToIndividual) {
-      // Clear products when toggled OFF
       setProducts([]);
       setSelectedProductId(null);
       setSelectedProductName('');
@@ -168,7 +149,6 @@ const DiscountCreationPage = ({ user }) => {
     setSelectedBusinessId(business.id);
     setSelectedBusinessName(business.name);
     setShowBusinessDropdown(false);
-    // Reset product selection when business changes
     setSelectedProductId(null);
     setSelectedProductName('');
   };
@@ -279,9 +259,8 @@ const DiscountCreationPage = ({ user }) => {
           </div>
         </div>
 
-        {/* Form Card */}
         <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-8 space-y-6">
-          {/* Business Selector - Only show for BUSINESS_ADMIN with multiple businesses */}
+          {/* Business Selector - Only for BUSINESS_ADMIN with multiple businesses */}
           {isBusinessAdmin && businesses.length > 1 && (
             <div className="relative">
               <label className="block text-slate-300 text-sm font-medium mb-2">
@@ -313,13 +292,14 @@ const DiscountCreationPage = ({ user }) => {
             </div>
           )}
 
-          {/* Show selected business name for managers and single-business owners */}
-          {(isManager || (isBusinessAdmin && businesses.length === 1)) && selectedBusinessName && (
+          {( (isBusinessAdmin && businesses.length === 1)) && selectedBusinessId && (
             <div className="bg-slate-700/30 rounded-xl px-6 py-4 border border-slate-500/30">
               <label className="block text-slate-400 text-sm font-medium mb-1">
                 Business
               </label>
-              <p className="text-white font-medium">{selectedBusinessName}</p>
+              <p className="text-white font-medium">
+                {selectedBusinessName || user?.employerBusiness?.name || 'Business'}
+              </p>
             </div>
           )}
 
