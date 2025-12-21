@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   useElements,
   useStripe,
@@ -23,19 +23,62 @@ export function OrderPaymentModal({
   discounts,
   onCancel,
   onConfirm,
+  initialPaidAmount,
+  initialTip,
+  initialPaymentType,
+  onStateChange,
 }) {
   const grandTotal = total;
+  const isFirstRender = useRef(true);
 
-  const [paidAmount, setPaidAmount] = useState(grandTotal.toFixed(2));
-  const [tip, setTip] = useState("0.00");
-  const [paymentType, setPaymentType] = useState("CARD");
+  const [paidAmount, setPaidAmount] = useState(
+    initialPaidAmount !== undefined ? initialPaidAmount : grandTotal.toFixed(2)
+  );
+  const [tip, setTip] = useState(initialTip !== undefined ? initialTip : "0.00");
+  const [paymentType, setPaymentType] = useState(
+    initialPaymentType !== undefined ? initialPaymentType : "CARD"
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const stripe = useStripe();
   const elements = useElements();
 
-  // Sync paid amount when payment type or total changes
+  // Group identical items together
+  const groupedItems = items.reduce((acc, item) => {
+    const key = `${item.displayName}-${item.unitPrice}-${item.discountId || 'no-discount'}`;
+    if (!acc[key]) {
+      acc[key] = {
+        ...item,
+        amount: 0,
+        totalPrice: 0
+      };
+    }
+    acc[key].amount += (item.amount || 1);
+    acc[key].totalPrice += item.totalPrice;
+    return acc;
+  }, {});
+
+  const groupedItemsArray = Object.values(groupedItems);
+
   useEffect(() => {
-    setPaidAmount(grandTotal.toFixed(2));
+    if (onStateChange) {
+      onStateChange({
+        paidAmount,
+        tip,
+        paymentType,
+      });
+    }
+  }, [paidAmount, tip, paymentType, onStateChange]);
+
+  // Only sync paid amount when payment type changes to non-CASH
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+    } else {
+      // Only update if payment type is not CASH (for CARD/GIFT_CARD, paid should equal total)
+      if (paymentType !== "CASH") {
+        setPaidAmount(grandTotal.toFixed(2));
+      }
+    }
   }, [paymentType, grandTotal]);
 
   const paid = parseFloat(paidAmount) || 0;
@@ -110,18 +153,18 @@ export function OrderPaymentModal({
         </div>
 
         {/* Content */}
-        <div className="px-6 py-4 space-y-6 max-h-[60vh] overflow-y-auto">
+        <div className="px-6 py-4 space-y-6 max-h-[60vh] overflow-y-auto [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-700/30 [&::-webkit-scrollbar-thumb]:bg-slate-500/50 [&::-webkit-scrollbar-thumb]:rounded-full">
 
           {/* Items */}
           <div className="space-y-2">
-            {items.map((item) => (
+            {groupedItemsArray.map((item, idx) => (
               <div
-                key={item.orderItemId}
+                key={idx}
                 className="flex justify-between items-center bg-white/5 px-4 py-3 rounded-lg"
               >
-                <div className="min-w-0">
-                  <div className="text-white text-sm truncate">
-                    {item.displayName}
+                <div className="min-w-0 flex-1">
+                  <div className="text-white text-sm">
+                    <span className="font-semibold">{item.amount}x</span> {item.displayName}
                   </div>
                   {item.discountId && (
                     <span className="text-xs text-green-300">
@@ -129,7 +172,7 @@ export function OrderPaymentModal({
                     </span>
                   )}
                 </div>
-                <div className="text-white font-semibold">
+                <div className="text-white font-semibold ml-3">
                   {item.totalPrice.toFixed(2)} €
                 </div>
               </div>
@@ -148,25 +191,87 @@ export function OrderPaymentModal({
           <div>
             <label className="text-slate-300 text-sm font-medium">Amount paid</label>
             <input
-              type="number"
-              step="0.01"
+              type="text"
               value={paidAmount}
-              onChange={handlePaidAmountChange}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                  setPaidAmount(value);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (paymentType === "CASH") {
+                  if (!/[\d\.]|Backspace|Delete|Tab|ArrowLeft|ArrowRight|ArrowUp|ArrowDown/.test(e.key)) {
+                    e.preventDefault();
+                  }
+                  
+                  if (e.key === '.' && e.target.value.includes('.')) {
+                    e.preventDefault();
+                  }
+                  
+                  if (e.key === 'e' || e.key === 'E' || e.key === '-' || e.key === '+') {
+                    e.preventDefault();
+                  }
+                }
+              }}
+              onBlur={(e) => {
+                // Format to 2 decimal places when field loses focus
+                const value = e.target.value;
+                if (value && value !== '.' && !isNaN(value)) {
+                  setPaidAmount(parseFloat(value).toFixed(2));
+                }
+              }}
               readOnly={paymentType !== "CASH"}
               className="w-full mt-1 px-4 py-3 bg-slate-700/50 border border-slate-500/30 text-white rounded-xl focus:outline-none focus:border-slate-400"
             />
           </div>
 
+          {paymentType === "CASH" && change !== 0 && (
+            <div className={`p-3 rounded-lg border ${
+              change > 0 
+                ? "bg-green-500/10 border-green-500/30 text-green-300" 
+                : "bg-red-500/10 border-red-500/30 text-red-300"
+            }`}>
+              {change > 0 ? "Change: " : "Missing: "}
+              {Math.abs(change).toFixed(2)} €
+            </div>
+          )}
+
           {/* Tip */}
           <div>
             <label className="text-slate-300 text-sm">Tip</label>
             <input
-              type="number"
-              step="0.01"
-              min="0"
+              type="text"  
               value={tip}
-              onChange={(e) => setTip(e.target.value)}
-              className="w-full mt-1 px-4 py-3 bg-slate-700 text-white rounded-lg"
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                  setTip(value);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (!/[\d\.]|Backspace|Delete|Tab|ArrowLeft|ArrowRight|ArrowUp|ArrowDown/.test(e.key)) {
+                  e.preventDefault();
+                }
+                
+                if (e.key === '.' && e.target.value.includes('.')) {
+                  e.preventDefault();
+                }
+
+                if (e.key === 'e' || e.key === 'E' || e.key === '-' || e.key === '+') {
+                  e.preventDefault();
+                }
+              }}
+              onBlur={(e) => {
+                const value = e.target.value;
+                if (value && value !== '.' && !isNaN(value)) {
+                  setTip(parseFloat(value).toFixed(2));
+                }
+              }}
+              className="w-full mt-1 px-4 py-3 bg-slate-700 text-white rounded-lg 
+                        [&::-webkit-inner-spin-button]:appearance-none 
+                        [&::-webkit-outer-spin-button]:appearance-none 
+                        [&::-moz-appearance]:textfield"
             />
           </div>
 

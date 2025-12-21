@@ -55,6 +55,12 @@ function OrderCreationPage() {
   const [finalOrderForReceipt, setFinalOrderForReceipt] = useState(null);
   const [businessData, setBusinessData] = useState(null);
 
+  const [paymentState, setPaymentState] = useState({
+    paidAmount: undefined,
+    tip: undefined,
+    paymentType: undefined,
+  });
+
   const total = useMemo(
     () => orderItems.reduce((sum, item) => sum + item.totalPrice, 0),
     [orderItems]
@@ -597,78 +603,81 @@ function OrderCreationPage() {
       return;
     }
 
-
     if (!pendingPayment) return;
 
-  setIsProcessing(true);
-  setPaymentMessage(null);
+    setIsProcessing(true);
+    setPaymentMessage(null);
 
-  let paymentId = null;
+    let paymentId = null;
 
-  try {
-    if (pendingPayment.paymentType === "CARD") {
-      const res = await fetch("/api/payments/create-payment-intent", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: Math.round((total + pendingPayment.tip) * 100), currency: "eur" }),
-      });
+    try {
+      if (pendingPayment.paymentType === "CARD") {
+        const res = await fetch("/api/payments/create-payment-intent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ 
+            amount: Math.round((total + pendingPayment.tip) * 100), 
+            currency: "eur" 
+          }),
+        });
+        const data = await res.json();
+
+        const { error, paymentIntent } = await stripe.confirmCardPayment(data.clientSecret, {
+          payment_method: pendingPayment.paymentMethodId,
+        });
+
+        if (error) {
+          setPaymentMessage(error.message);
+          setIsProcessing(false);
+          return;
+        }
+
+        if (paymentIntent.status === "succeeded") {
+          paymentId = paymentIntent.id;
+        } else {
+          setPaymentMessage("Payment was not successful.");
+          setIsProcessing(false);
+          return;
+        }
+      }
+
+      const itemsPayload = buildItemsPayload();
+      const payload = {
+        items: itemsPayload,
+        status: "PAID",
+        placeId: selectedPlaceId,
+        payment: {
+          paymentType: pendingPayment.paymentType,
+          tip: pendingPayment.tip,
+          total: total + pendingPayment.tip,
+          paymentId,
+        },
+      };
+
+      let res;
+      if (isCreateMode) {
+        res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(payload),
+        });
+      } else {
+        res = await fetch(`/api/orders/${editingOrderId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(payload),
+        });
+      }
+
       const data = await res.json();
-      
-      const { error, paymentIntent } = await stripe.confirmCardPayment(data.clientSecret, {
-        payment_method: pendingPayment.paymentMethodId,
-      });
-    
-      if (error) {
-        setPaymentMessage(error.message);
+      if (!res.ok) {
+        setPaymentMessage(data.error || "Failed to save order");
         setIsProcessing(false);
         return;
       }
 
-      if (paymentIntent.status === "succeeded") {
-        paymentId = paymentIntent.id;
-      } 
-      else {
-        setPaymentMessage("Payment was not successful.");
-        setIsProcessing(false);
-        return;
-      }
-    }
-
-    const itemsPayload = buildItemsPayload();
-    const payload = {
-      items: itemsPayload,
-      status: "PAID",
-      placeId: selectedPlaceId,
-      payment: {
-        paymentType: pendingPayment.paymentType,
-        tip: pendingPayment.tip,
-        total: total + pendingPayment.tip,
-        paymentId,
-      },
-    };
-
-    let res;
-    if (isCreateMode) {
-      res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(payload),
-      });
-    } else {
-      res = await fetch(`/api/orders/${editingOrderId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(payload),
-      });
-    }
-
-    const data = await res.json();
-    if (!res.ok) {
-      setPaymentMessage(data.error || "Failed to save order");
-      setIsProcessing(false);
-      return;
       setOrderItems([]);
 
       setFinalOrderForReceipt({
@@ -684,21 +693,19 @@ function OrderCreationPage() {
 
       setOrderItems([]);
       setPendingPayment(null);
+
+      setPaymentState({
+        paidAmount: undefined,
+        tip: undefined,
+        paymentType: undefined,
+      });
     } catch (err) {
       console.error("Error confirming payment:", err);
+      setPaymentMessage("An error occurred. Please try again.");
+    } finally {
+      setIsProcessing(false);
     }
-
-    setShowConfirmPayment(false);
-    setPendingPayment(null);
-    setOrderItems([]);
-    navigate("/orders");
-  } 
-  catch (err) {
-    console.error(err);
-    setPaymentMessage("An error occurred. Please try again.");
-    setIsProcessing(false);
-  }
-};
+  };
 
   if (productsLoading || orderLoading || placesLoading) {
     return (
@@ -827,7 +834,7 @@ function OrderCreationPage() {
             </div>
 
             {/* Items List */}
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-slate-700/30 [&::-webkit-scrollbar-thumb]:bg-slate-500/50 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-corner]:bg-transparent">
               {orderItems.map((item) => (
                 <div
                   key={item.orderItemId}
@@ -914,6 +921,10 @@ function OrderCreationPage() {
           items={orderItems}
           total={total}
           discounts={discounts}
+          initialPaidAmount={paymentState.paidAmount}
+          initialTip={paymentState.tip}
+          initialPaymentType={paymentState.paymentType}
+          onStateChange={setPaymentState}
           onCancel={() => setShowPaymentModal(false)}
           onConfirm={handlePaymentConfirmed}
         />

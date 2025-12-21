@@ -76,7 +76,7 @@ function App() {
             <Route path="/orders/:id" element={<OrderCreationPage />} />
             <Route path="/orders/closed" element={<ClosedOrdersPage />} />
 
-            <Route path="/reservations" element={<ReservationsPage />} />
+            <Route path="/reservations" element={<ReservationsPage user={user}/>} />
           </>
         )}
 
@@ -96,8 +96,9 @@ function App() {
             <Route path="/discounts/create" element={<DiscountCreationPage />}/>
             <Route path="/discounts/edit/:id" element={<DiscountCreationPage />} />
             <Route path="/orders/closed" element={<ClosedOrdersPage />} />
-
-            <Route path="/reservations" element={<ReservationsPage />} />
+            <Route path="/reservations" element={<ReservationsPage user={user}/>} />
+          </>
+        )}
 
             
           </>
@@ -122,7 +123,7 @@ function App() {
             <Route path="/orders" element={<OrderMainPage user={user} />} />
             <Route path="/orders/closed" element={<ClosedOrdersPage user={user} />} />
 
-            <Route path="/reservations" element={<ReservationsPage />} />
+            <Route path="/reservations" element={<ReservationsPage user={user}/>} />
 
             <Route path="/staff" element={
               <Staff

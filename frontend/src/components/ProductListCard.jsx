@@ -6,7 +6,6 @@ export function ProductListCard({ productName, hasVariations = false, price, onC
             onClick={onClick}
             className="w-full bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-6 transition-all duration-200 hover:bg-white/10 hover:border-white/20 hover:scale-[1.02] text-left cursor-pointer group relative overflow-hidden"
         >
-            {/* Subtle hover effect background */}
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/0 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000"></div>
             
             {/* Content */}

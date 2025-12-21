@@ -41,7 +41,7 @@ function ManagerHomePage({ user, setUser }) {
 
     const fetchUpcomingReservationsCount = async () => {
         try {
-            const res = await fetch('/api/reservations/upcoming', {
+            const res = await fetch('/api/reservations/upcoming-count', {
                 credentials: 'include',
             })
 
