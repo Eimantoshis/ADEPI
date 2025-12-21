@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, X } from "lucide-react";
 import { OrderVariationModal } from "../../components/orders/OrderVariationModal";
 import { OrderPaymentModal } from "../../components/orders/OrderPaymentModal";
+import { useStripe } from "@stripe/react-stripe-js";
 import { ReceiptModal } from "../../components/orders/ReceiptModal";
 import { SplitBillModal } from "../../components/orders/SplitBillModal";
 
@@ -45,6 +46,9 @@ function OrderCreationPage() {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
+  const stripe = useStripe();
+  const [paymentMessage, setPaymentMessage] = useState(null);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [showSplitModal, setShowSplitModal] = useState(false);
 
   const [showReceipt, setShowReceipt] = useState(false);
@@ -598,21 +602,58 @@ function OrderCreationPage() {
       alert("No place selected.");
       return;
     }
-  
-    const itemsPayload = buildItemsPayload();
-  
-    const payload = {
-      items: itemsPayload,
-      status: "PAID",
-      placeId: selectedPlaceId,
-      payment: {
-        paymentType: pendingPayment.paymentType,
-        tip: pendingPayment.tip,
-        total,
-      },
-    };
-  
+
+    if (!pendingPayment) return;
+
+    setIsProcessing(true);
+    setPaymentMessage(null);
+
+    let paymentId = null;
+
     try {
+      if (pendingPayment.paymentType === "CARD") {
+        const res = await fetch("/api/payments/create-payment-intent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ 
+            amount: Math.round((total + pendingPayment.tip) * 100), 
+            currency: "eur" 
+          }),
+        });
+        const data = await res.json();
+
+        const { error, paymentIntent } = await stripe.confirmCardPayment(data.clientSecret, {
+          payment_method: pendingPayment.paymentMethodId,
+        });
+
+        if (error) {
+          setPaymentMessage(error.message);
+          setIsProcessing(false);
+          return;
+        }
+
+        if (paymentIntent.status === "succeeded") {
+          paymentId = paymentIntent.id;
+        } else {
+          setPaymentMessage("Payment was not successful.");
+          setIsProcessing(false);
+          return;
+        }
+      }
+
+      const itemsPayload = buildItemsPayload();
+      const payload = {
+        items: itemsPayload,
+        status: "PAID",
+        placeId: selectedPlaceId,
+        payment: {
+          paymentType: pendingPayment.paymentType,
+          tip: pendingPayment.tip,
+          total: total + pendingPayment.tip,
+          paymentId,
+        },
+      };
+
       let res;
       if (isCreateMode) {
         res = await fetch("/api/orders", {
@@ -629,16 +670,16 @@ function OrderCreationPage() {
           body: JSON.stringify(payload),
         });
       }
-  
+
       const data = await res.json();
-  
       if (!res.ok) {
-        alert(data.error || "Failed to save order");
+        setPaymentMessage(data.error || "Failed to save order");
+        setIsProcessing(false);
         return;
       }
-  
+
       setOrderItems([]);
-  
+
       setFinalOrderForReceipt({
         tableName: currentPlaceName,
         items: orderItems,
@@ -649,10 +690,10 @@ function OrderCreationPage() {
       });
       setShowConfirmPayment(false);
       setShowReceipt(true);
-  
+
       setOrderItems([]);
       setPendingPayment(null);
-      
+
       setPaymentState({
         paidAmount: undefined,
         tip: undefined,
@@ -660,6 +701,9 @@ function OrderCreationPage() {
       });
     } catch (err) {
       console.error("Error confirming payment:", err);
+      setPaymentMessage("An error occurred. Please try again.");
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -922,7 +966,9 @@ function OrderCreationPage() {
             <p className="text-slate-200 mb-6">
               Are you sure you want to confirm this payment?
             </p>
-
+            {paymentMessage && (
+                <p className="text-red-400 mb-4 text-center">{paymentMessage}</p>
+              )}
             <div className="flex gap-3">
               <button
                 onClick={() => {
@@ -936,10 +982,12 @@ function OrderCreationPage() {
               </button>
               <button
                 onClick={confirmPaymentAction}
+                disabled={isProcessing}
                 className="flex-1 px-5 py-3 font-semibold text-white transition rounded-lg bg-green-600 hover:bg-green-700"
               >
-                Confirm Payment
+                {isProcessing ? "Processing..." : "Confirm Payment"}
               </button>
+
             </div>
           </div>
         </div>

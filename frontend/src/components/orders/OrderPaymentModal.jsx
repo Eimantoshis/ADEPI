@@ -1,4 +1,11 @@
 import { useState, useEffect, useRef } from "react";
+import {
+  useElements,
+  useStripe,
+  CardNumberElement,
+  CardExpiryElement,
+  CardCvcElement,
+} from "@stripe/react-stripe-js";
 
 function getDiscountLabelById(discounts, id) {
   if (!id) return null;
@@ -32,6 +39,8 @@ export function OrderPaymentModal({
     initialPaymentType !== undefined ? initialPaymentType : "CARD"
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const stripe = useStripe();
+  const elements = useElements();
 
   // Group identical items together
   const groupedItems = items.reduce((acc, item) => {
@@ -80,17 +89,57 @@ export function OrderPaymentModal({
       ? paid - grandTotal
       : 0;
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     setIsSubmitting(true);
+
+    let cardElement = null;
+    if (paymentType === "CARD") {
+      if (!stripe || !elements) return;
+      cardElement = elements.getElement(CardNumberElement);
+    }
+    
+    const { error, paymentMethod } = await stripe.createPaymentMethod({
+      type: 'card',
+      card: cardElement,
+    });
+    
+    if (error) {
+      setError(error.message);
+      return;
+    }
 
     onConfirm({
       paymentSum: paid,
       paymentType,
       tip: tipValue,
+      paymentMethodId: paymentMethod.id,
       itemsTotal: total,
     });
+};
+  const handlePaidAmountChange = (e) => {
+    if (paymentType === "CASH") {
+      setPaidAmount(e.target.value);
+    }
   };
 
+  const cardOptions = {
+    style: {
+      base: {
+        color: "#fff",
+        fontSize: "16px",
+        fontFamily: "Inter, sans-serif",
+        "::placeholder": {
+          color: "#cbd5e1",
+        },
+        backgroundColor: "transparent",
+        iconColor: "#fff",
+      },
+      invalid: {
+        color: "#f87171",
+        iconColor: "#f87171",
+      },
+    }
+  };
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
@@ -239,7 +288,46 @@ export function OrderPaymentModal({
               <option value="GIFT_CARD">Gift Card</option>
             </select>
           </div>
+
+          {/* Change / insufficient */}
+          {paymentType === "CASH" && Number(change).toFixed(2) > 0 && (
+            <div className="bg-green-500/10 border border-green-500/30 p-3 rounded-lg text-green-300">
+              Change: {change.toFixed(2)} €
+            </div>
+          )}
+
+          {paymentType === "CASH" && Number(change).toFixed(2) < 0 && (
+            <div className="bg-red-500/10 border border-red-500/30 p-3 rounded-lg text-red-300">
+              Missing: {Math.abs(change).toFixed(2)} €
+            </div>
+          )}
+          {paymentType === "CARD" && (
+          <div className="mb-4 space-y-2">
+            <div>
+              <label className="text-slate-300 text-sm">Card Number</label>
+              <div className="p-3 border border-slate-500/30 rounded-lg bg-slate-700">
+                <CardNumberElement options={cardOptions}/>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <div className="flex-1">
+                <label className="text-slate-300 text-sm">Expiry Date</label>
+                <div className="p-3 border border-slate-500/30 rounded-lg bg-slate-700">
+                  <CardExpiryElement options={cardOptions}/>
+                </div>
+              </div>
+              <div className="flex-1">
+                <label className="text-slate-300 text-sm">CVC</label>
+                <div className="p-3 border border-slate-500/30 rounded-lg bg-slate-700">
+                  <CardCvcElement options={cardOptions}/>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
         </div>
+
+        
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-slate-500/30 flex gap-3">

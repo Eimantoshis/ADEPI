@@ -96,11 +96,13 @@ function App() {
             <Route path="/discounts/create" element={<DiscountCreationPage />}/>
             <Route path="/discounts/edit/:id" element={<DiscountCreationPage />} />
             <Route path="/orders/closed" element={<ClosedOrdersPage />} />
-
             <Route path="/reservations" element={<ReservationsPage user={user}/>} />
           </>
         )}
 
+            
+          </>
+        )}              
 
         {/* OWNER ROUTES */}
         {user?.role === "BUSINESS_ADMIN" && (
