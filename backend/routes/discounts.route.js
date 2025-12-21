@@ -8,7 +8,9 @@ const router = express.Router();
 // All routes protected
 router.use(protectRoute);
 
-// Only business admins & managers
+router.get("/active", discountController.getActiveDiscounts);
+
+// Only business admins & managers for management routes
 router.use(restrictTo("BUSINESS_ADMIN", "MANAGER"));
 
 router.get('/', discountController.getDiscounts);
@@ -16,7 +18,5 @@ router.get('/:discountId', discountController.getDiscountById);
 router.post('/', discountController.createDiscount);
 router.put('/:discountId', discountController.updateDiscount);
 router.delete('/:discountId', discountController.deleteDiscount);
-
-router.get("/active", discountController.getActiveDiscounts);
 
 export default router;

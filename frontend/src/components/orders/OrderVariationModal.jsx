@@ -21,17 +21,27 @@ export function OrderVariationModal({ product, onCancel, onConfirm }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSelectVariation = (groupId, variation) => {
-    setSelectedByGroup((prev) => ({
-      ...prev,
-      [groupId]: variation,
-    }));
+    setSelectedByGroup((prev) => {
+      // If clicking the same variation, unselect it
+      if (prev[groupId]?.id === variation.id) {
+        const newState = { ...prev };
+        delete newState[groupId];
+        return newState;
+      }
+      
+      // Otherwise, select this variation for this group only
+      return {
+        [groupId]: variation,
+      };
+    });
   };
 
   const handleConfirm = () => {
     const selectedVariations = Object.values(selectedByGroup);
 
-    if (!selectedVariations.length) {
-      alert("Please select at least one variation.");
+    // Require at least one variation if groups exist
+    if (groups.length > 0 && !selectedVariations.length) {
+      alert("Please select a variation before adding to order.");
       return;
     }
 
@@ -51,6 +61,9 @@ export function OrderVariationModal({ product, onCancel, onConfirm }) {
     0
   );
 
+  const selectedGroup = Object.keys(selectedByGroup)[0] || null;
+  const selectedVariation = selectedGroup ? selectedByGroup[selectedGroup] : null;
+
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
       <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-lg w-full border border-slate-500/30">
@@ -60,7 +73,10 @@ export function OrderVariationModal({ product, onCancel, onConfirm }) {
             Customize your order
           </h2>
           <p className="text-slate-300 text-sm text-center mt-1">
-            Choose options for <span className="font-semibold text-white">{product.name}</span>
+            Choose an option for <span className="font-semibold text-white">{product.name}</span>
+          </p>
+          <p className="text-slate-400 text-xs text-center mt-1">
+            Click again to unselect
           </p>
         </div>
 
@@ -72,54 +88,76 @@ export function OrderVariationModal({ product, onCancel, onConfirm }) {
             </div>
           ) : (
             <div className="space-y-4">
-              {groups.map((group) => (
-                <div
-                  key={group.id}
-                  className="bg-white/5 rounded-xl p-4 border border-white/10"
-                >
-                  <h3 className="font-semibold text-white mb-3 text-lg">
-                    {group.name}
-                  </h3>
+              {groups.map((group) => {
+                const isGroupSelected = selectedGroup === group.id;
+                const isGroupDisabled = selectedGroup && selectedGroup !== group.id;
 
-                  <div className="space-y-2">
-                    {group.variations.map((variation) => {
-                      const isSelected =
-                        selectedByGroup[group.id]?.id === variation.id;
+                return (
+                  <div
+                    key={group.id}
+                    className={`bg-white/5 rounded-xl p-4 border transition-all ${
+                      isGroupDisabled 
+                        ? 'border-white/5 opacity-40' 
+                        : 'border-white/10'
+                    }`}
+                  >
+                    <h3 className={`font-semibold mb-3 text-lg ${
+                      isGroupDisabled ? 'text-slate-500' : 'text-white'
+                    }`}>
+                      {group.name}
+                    </h3>
 
-                      return (
-                        <button
-                          key={variation.id}
-                          type="button"
-                          onClick={() =>
-                            handleSelectVariation(group.id, variation)
-                          }
-                          className={`w-full flex justify-between items-center px-4 py-3 rounded-lg border transition-all duration-200 ${
-                            isSelected
-                              ? "bg-gradient-to-r from-blue-500/30 to-blue-600/30 border-blue-400/50 text-white shadow-lg shadow-blue-500/10"
-                              : "bg-slate-700/50 border-slate-500/30 hover:bg-slate-600/50 hover:border-slate-400/50 text-slate-300"
-                          }`}
-                        >
-                          <div className="flex items-center">
-                            {isSelected ? (
-                              <div className="w-4 h-4 mr-3 rounded-full bg-gradient-to-r from-blue-400 to-blue-500 flex items-center justify-center">
-                                <div className="w-1.5 h-1.5 rounded-full bg-white"></div>
-                              </div>
-                            ) : (
-                              <div className="w-4 h-4 mr-3 rounded-full border border-slate-400/50"></div>
-                            )}
-                            <span className="font-medium">{variation.option}</span>
-                          </div>
-                          <span className={`font-semibold ${isSelected ? 'text-blue-300' : 'text-slate-300'}`}>
-                            {variation.priceModifier > 0
-                              ? `+${variation.priceModifier.toFixed(2)} €`
-                              : "Free"}
-                          </span>
-                        </button>
-                      );
-                    })}
+                    <div className="space-y-2">
+                      {group.variations.map((variation) => {
+                        const isSelected =
+                          selectedByGroup[group.id]?.id === variation.id;
+
+                        return (
+                          <button
+                            key={variation.id}
+                            type="button"
+                            onClick={() =>
+                              handleSelectVariation(group.id, variation)
+                            }
+                            disabled={isGroupDisabled}
+                            className={`w-full flex justify-between items-center px-4 py-3 rounded-lg border transition-all duration-200 ${
+                              isSelected
+                                ? "bg-gradient-to-r from-blue-500/30 to-blue-600/30 border-blue-400/50 text-white shadow-lg shadow-blue-500/10"
+                                : isGroupDisabled
+                                ? "bg-slate-700/30 border-slate-500/20 text-slate-500 cursor-not-allowed"
+                                : "bg-slate-700/50 border-slate-500/30 hover:bg-slate-600/50 hover:border-slate-400/50 text-slate-300"
+                            }`}
+                          >
+                            <div className="flex items-center">
+                              {isSelected ? (
+                                <div className="w-4 h-4 mr-3 rounded-full bg-gradient-to-r from-blue-400 to-blue-500 flex items-center justify-center">
+                                  <div className="w-1.5 h-1.5 rounded-full bg-white"></div>
+                                </div>
+                              ) : (
+                                <div className={`w-4 h-4 mr-3 rounded-full border ${
+                                  isGroupDisabled ? 'border-slate-500/30' : 'border-slate-400/50'
+                                }`}></div>
+                              )}
+                              <span className="font-medium">{variation.option}</span>
+                            </div>
+                            <span className={`font-semibold ${
+                              isSelected 
+                                ? 'text-blue-300' 
+                                : isGroupDisabled 
+                                ? 'text-slate-500' 
+                                : 'text-slate-300'
+                            }`}>
+                              {variation.priceModifier > 0
+                                ? `+${variation.priceModifier.toFixed(2)} €`
+                                : "Free"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -149,7 +187,7 @@ export function OrderVariationModal({ product, onCancel, onConfirm }) {
             <button
               className="flex-1 px-5 py-3 font-semibold text-white transition rounded-lg bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
               onClick={handleConfirm}
-              disabled={isSubmitting || groups.length === 0}
+              disabled={isSubmitting || groups.length === 0 || Object.keys(selectedByGroup).length === 0}
             >
               {isSubmitting ? (
                 <>

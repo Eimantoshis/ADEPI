@@ -1,0 +1,45 @@
+@media print {
+
+    /* Hide everything by default */
+    body * {
+        visibility: hidden;
+    }
+
+    /* Show only the modal and its content */
+    #receipt-modal,
+    #receipt-modal * {
+        visibility: visible;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Target the modal container for positioning */
+    #receipt-modal {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        background: white !important;
+        display: block !important;
+        min-height: auto;
+        box-shadow: none !important;
+    }
+
+    /* Ensure no background colors or shadows from the modal wrapper */
+    #receipt-modal {
+        background: none !important;
+    }
+
+    /* Hide buttons specifically */
+    .no-print {
+        display: none !important;
+    }
+
+    /* Disable animations/transitions which can glitch prints */
+    * {
+        animation: none !important;
+        transition: none !important;
+    }
+}
