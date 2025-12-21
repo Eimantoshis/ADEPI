@@ -1,6 +1,7 @@
 import prisma from "../db.js";
 import { logInfo, logError, logWarn } from "../lib/logger.js";
-
+import Stripe from "stripe"
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY); // Add this line
 
 
 async function findNextFreePlaceId(businessId) {
@@ -462,6 +463,7 @@ export const createOrder = async (req, res) => {
                 payment.tip != null && payment.tip !== ""
                   ? Number(payment.tip)
                   : null,
+              paymentId: payment.paymentId,
             },
           },
         }),
@@ -656,6 +658,7 @@ export const refundOrder = async (req, res) => {
           users: { some: { id: req.user.id } },
         },
       },
+      include: { payments: true },
     });
 
     if (!existing) {
@@ -666,7 +669,33 @@ export const refundOrder = async (req, res) => {
       });
       return res.status(404).json({ error: "Order not found" });
     }
+    if (existing.payments[0]?.paymentType=== "CARD"){
+      const cardPayment = existing.payments[0];
 
+      if (cardPayment) {
+        try {
+          await stripe.refunds.create({
+            payment_intent: cardPayment.paymentId,
+          });
+          logInfo('Stripe refund successful', {
+            userId: req.user.id,
+            email: req.user.email,
+            orderId,
+            paymentId: cardPayment.paymentId
+          });
+        } 
+        catch (stripeError) {
+          logError('Stripe refund failed', stripeError, {
+            userId: req.user.id,
+            email: req.user.email,
+            orderId,
+            paymentId: cardPayment.paymentId
+          });
+          return res.status(500).json({ error: "Stripe refund failed" });
+        }
+      }
+    }
+    
     const refunded = await prisma.order.update({
       where: { id: orderId },
       data: { status: "REFUNDED" },

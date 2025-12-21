@@ -11,6 +11,7 @@ import taxesRoutes from './routes/taxes.route.js';
 import orderRoutes from "./routes/order.route.js";
 import placesRoutes from "./routes/places.route.js";
 import discountRoutes from "./routes/discounts.route.js";
+import paymentRoutes from "./routes/payment.route.js";
 
 dotenv.config();
 
@@ -38,6 +39,7 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/places", placesRoutes);
 app.use("/api/reservations", reservationsRoute);
 app.use("/api/discounts", discountRoutes);
+app.use("/api/payments", paymentRoutes);
 
 // START SERVER -------------------
 app.listen(PORT, () => {
