@@ -246,6 +246,12 @@ export const getAllBusinesses = async (req, res) => {
                     }
                 });
 
+                const userCount = await prisma.user.count({
+                    where: {
+                        businessId: business.id
+                    }
+                });
+
                 const employeeCount = await prisma.user.count({
                     where: {
                         businessId: business.id,
@@ -256,7 +262,10 @@ export const getAllBusinesses = async (req, res) => {
                 businesses = [{
                     ...business,
                     owner: owner || null,
-                    _count: { users: employeeCount }
+                    employeeCount,
+                    _count: {
+                        users: userCount
+                    }
                 }];
             } else {
                 businesses = [];
