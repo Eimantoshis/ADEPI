@@ -262,7 +262,7 @@ function OrderCreationPage() {
     if (!orderDiscounts.length) return null;
 
     return orderDiscounts.reduce((best, current) =>
-      current.amount > best.amount ? current : best
+      Number(current.amount) > Number(best.amount) ? current : best
     );
   }
 
@@ -304,7 +304,7 @@ function OrderCreationPage() {
   function getDiscountLabelById(discounts, id) {
     const d = (discounts || []).find((x) => x.id === id);
     if (!d) return null;
-    return d.percentDiscount ? `-${d.amount}%` : `-${Number(d.amount).toFixed(2)}€`;
+    return d.percentDiscount ? `-${Number(d.amount)}%` : `-${Number(d.amount).toFixed(2)}€`;
   }
 
   const handleAddProduct = (product) => {
