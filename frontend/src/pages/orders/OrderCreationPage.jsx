@@ -4,6 +4,7 @@ import { ArrowLeft, X } from "lucide-react";
 import { OrderVariationModal } from "../../components/orders/OrderVariationModal";
 import { OrderPaymentModal } from "../../components/orders/OrderPaymentModal";
 import { ReceiptModal } from "../../components/orders/ReceiptModal";
+import { SplitBillModal } from "../../components/orders/SplitBillModal";
 
 function OrderCreationPage() {
   const navigate = useNavigate();
@@ -44,6 +45,8 @@ function OrderCreationPage() {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
+  const [showSplitModal, setShowSplitModal] = useState(false);
+
   const [showReceipt, setShowReceipt] = useState(false);
   const [finalOrderForReceipt, setFinalOrderForReceipt] = useState(null);
   const [businessData, setBusinessData] = useState(null);
@@ -59,8 +62,8 @@ function OrderCreationPage() {
     return tableName || "Table";
   }, [places, selectedPlaceId, tableName]);
 
-  const buildItemsPayload = () =>
-    orderItems.map((i) => ({
+  const buildItemsPayload = (itemsSource = orderItems) =>
+    itemsSource.map((i) => ({
       productId: i.productId,
       productVariationIds: i.productVariationIds || [],
       amount: i.amount ?? 1,
@@ -484,6 +487,91 @@ function OrderCreationPage() {
     }
   };
 
+  const handleOpenSplitModal = () => {
+    if (orderItems.length < 2) {
+      alert("Need at least 2 items to split.");
+      return;
+    }
+    setShowSplitModal(true);
+  };
+
+  const handleConfirmSplit = async (groups) => {
+    // Filter out empty groups to avoid API errors and data loss
+    const validGroups = groups.filter(g => g.length > 0);
+
+    if (validGroups.length === 0) {
+      setShowSplitModal(false);
+      return;
+    }
+
+    // Logic:
+    // If Creating new order: All groups become new orders.
+    // If Editing existing: First group updates existing order, rest become new orders.
+
+    const createOrder = async (items) => {
+      const payload = {
+        items: buildItemsPayload(items),
+        status: "IN_PROGRESS",
+        placeId: selectedPlaceId,
+      };
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to create split order");
+      }
+      return res.json();
+    };
+
+    const updateOrder = async (orderId, items) => {
+      const payload = {
+        items: buildItemsPayload(items),
+        status: "IN_PROGRESS",
+        placeId: selectedPlaceId,
+      };
+      const res = await fetch(`/api/orders/${orderId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to update split order");
+      }
+      return res.json();
+    };
+
+    try {
+      setOrderLoading(true);
+      const promises = [];
+
+      validGroups.forEach((groupItems, index) => {
+        if (!isCreateMode && index === 0) {
+          // Update existing
+          promises.push(updateOrder(editingOrderId, groupItems));
+        } else {
+          // Create new
+          promises.push(createOrder(groupItems));
+        }
+      });
+
+      await Promise.all(promises);
+
+      setShowSplitModal(false);
+      navigate("/orders");
+    } catch (err) {
+      console.error("Split order error:", err);
+      alert(err.message);
+    } finally {
+      setOrderLoading(false);
+    }
+  };
+
   const handleOpenPayment = () => {
     if (!orderItems.length) return;
     if (!selectedPlaceId) {
@@ -739,6 +827,16 @@ function OrderCreationPage() {
                 Cancel
               </button>
               <button
+                className={`flex-1 font-semibold py-3 rounded-lg transition ${orderItems.length >= 2
+                  ? "bg-blue-600/80 hover:bg-blue-700 text-white"
+                  : "bg-blue-500/30 text-slate-400 cursor-not-allowed"
+                  }`}
+                onClick={handleOpenSplitModal}
+                disabled={orderItems.length < 2}
+              >
+                Split Bill
+              </button>
+              <button
                 className={`flex-1 font-semibold py-3 rounded-lg transition ${orderItems.length && selectedPlaceId
                   ? "bg-green-600 hover:bg-green-700 text-white"
                   : "bg-green-500/30 text-slate-400 cursor-not-allowed"
@@ -915,6 +1013,13 @@ function OrderCreationPage() {
             setShowReceipt(false);
             navigate("/orders");
           }}
+        />
+      )}
+      {showSplitModal && (
+        <SplitBillModal
+          items={orderItems}
+          onCancel={() => setShowSplitModal(false)}
+          onConfirm={handleConfirmSplit}
         />
       )}
     </div>
