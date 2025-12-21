@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import WeeklyCalendar from "./WeeklyCalendar";
 import { createReservation, updateReservation } from "../../api/reservationsApi";
 import { fetchPlaces } from "../../api/placesApi";
@@ -23,6 +23,118 @@ function formatDate(d) {
 
 function getTodayString() {
     return new Date().toISOString().substring(0, 10);
+}
+
+function TimeSelect({ value, onChange, label }) {
+    const [isOpen, setIsOpen] = useState(false);
+    const dropdownRef = useRef(null);
+    const hoursScrollRef = useRef(null);
+    
+    const hours = Array.from({ length: 24 }, (_, i) => i.toString().padStart(2, '0'));
+    const minutes = ['00', '10', '20', '30', '40', '50'];
+    
+    const [hour, minute] = value ? value.split(':') : ['', ''];
+    
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+                setIsOpen(false);
+            }
+        };
+        
+        if (isOpen) {
+            document.addEventListener('mousedown', handleClickOutside);
+        }
+        
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, [isOpen]);
+    
+    const handleHourClick = (h) => {
+        const newTime = `${h}:${minute || '00'}`;
+        onChange(newTime);
+    };
+    
+    const handleMinuteClick = (m) => {
+        const newTime = `${hour || '00'}:${m}`;
+        onChange(newTime);
+    };
+    
+    return (
+        <label className="flex flex-col text-sm font-semibold text-slate-200 relative">
+            {label}
+            <div ref={dropdownRef} className="relative">
+                <button
+                    type="button"
+                    onClick={() => setIsOpen(!isOpen)}
+                    className="w-full mt-1 px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition text-left flex justify-between items-center"
+                >
+                    <span>{value || '--:--'}</span>
+                    <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
+                
+                {isOpen && (
+                    <div className="absolute z-50 mt-1 w-full bg-slate-700 border border-slate-500/30 rounded-lg shadow-xl overflow-hidden">
+                        <div className="flex">
+                            {/* Hours column */}
+                            <div className="flex-1 border-r border-slate-500/30">
+                                <div className="px-3 py-2 bg-slate-600/50 text-slate-300 text-xs font-semibold text-center border-b border-slate-500/30">
+                                    Hours
+                                </div>
+                                <div 
+                                    ref={hoursScrollRef}
+                                    className="max-h-48 overflow-y-auto [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-700/30 [&::-webkit-scrollbar-thumb]:bg-slate-500/50 [&::-webkit-scrollbar-thumb]:rounded-full"
+                                >
+                                    {hours.map((h) => (
+                                        <button
+                                            key={h}
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                handleHourClick(h);
+                                            }}
+                                            className={`w-full px-3 py-2 text-center hover:bg-slate-600 transition ${
+                                                hour === h ? 'bg-slate-600 text-white font-semibold' : 'text-slate-200'
+                                            }`}
+                                        >
+                                            {h}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            
+                            {/* Minutes column */}
+                            <div className="flex-1">
+                                <div className="px-3 py-2 bg-slate-600/50 text-slate-300 text-xs font-semibold text-center border-b border-slate-500/30">
+                                    Minutes
+                                </div>
+                                <div className="max-h-48 overflow-y-auto [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-700/30 [&::-webkit-scrollbar-thumb]:bg-slate-500/50 [&::-webkit-scrollbar-thumb]:rounded-full">
+                                    {minutes.map((m) => (
+                                        <button
+                                            key={m}
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                handleMinuteClick(m);
+                                            }}
+                                            className={`w-full px-3 py-2 text-center hover:bg-slate-600 transition ${
+                                                minute === m ? 'bg-slate-600 text-white font-semibold' : 'text-slate-200'
+                                            }`}
+                                        >
+                                            {m}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+        </label>
+    );
 }
 
 function Toast({ message, type, onClose }) {
@@ -144,15 +256,6 @@ export default function ReservationModal({ reservation, close, refreshKey, user 
     }, [reservation]);
 
     function updateField(field, value) {
-        if (field === "startTime" || field === "finishTime") {
-            if (value) {
-                const [hours, minutes] = value.split(':');
-                const roundedMinutes = Math.round(parseInt(minutes) / 10) * 10;
-                const finalMinutes = roundedMinutes === 60 ? '00' : String(roundedMinutes).padStart(2, '0');
-                const finalHours = roundedMinutes === 60 ? String((parseInt(hours) + 1) % 24).padStart(2, '0') : hours;
-                value = `${finalHours}:${finalMinutes}`;
-            }
-        }
         setForm((f) => ({ ...f, [field]: value }));
     }
 
@@ -242,27 +345,17 @@ export default function ReservationModal({ reservation, close, refreshKey, user 
                             />
                         </label>
 
-                        <label className="flex flex-col text-sm font-semibold text-slate-200">
-                            Start Time*
-                            <input
-                                type="time"
-                                value={form.startTime}
-                                onChange={(e) => updateField("startTime", e.target.value)}
-                                step="600"
-                                className="mt-1 px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition"
-                            />
-                        </label>
+                        <TimeSelect
+                            value={form.startTime}
+                            onChange={(value) => updateField("startTime", value)}
+                            label="Start Time*"
+                        />
 
-                        <label className="flex flex-col text-sm font-semibold text-slate-200">
-                            Finish Time*
-                            <input
-                                type="time"
-                                value={form.finishTime}
-                                onChange={(e) => updateField("finishTime", e.target.value)}
-                                step="600"
-                                className="mt-1 px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 transition"
-                            />
-                        </label>
+                        <TimeSelect
+                            value={form.finishTime}
+                            onChange={(value) => updateField("finishTime", value)}
+                            label="Finish Time*"
+                        />
 
                         <label className="flex flex-col text-sm font-semibold text-slate-200">
                             Name*
