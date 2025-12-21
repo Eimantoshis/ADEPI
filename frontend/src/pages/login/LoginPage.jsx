@@ -120,7 +120,6 @@ const LoginPage = ({ setUser }) => {
         <div className="min-h-screen flex items-center justify-center px-4 bg-gradient-to-br from-slate-700 via-slate-800 to-slate-900">
             <div className="w-full max-w-md">
                 <div className="bg-white/5 backdrop-blur-md border border-white/10 shadow-xl rounded-2xl pt-8 pb-10 px-10 transition-all duration-300">
-                    {/* Logo/Brand */}
                     <div className="text-center mb-8">
                         <h1 className="text-4xl font-bold text-white tracking-tight">ADEPI</h1>
                     </div>

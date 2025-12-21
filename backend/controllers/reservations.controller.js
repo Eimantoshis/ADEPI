@@ -109,23 +109,12 @@ export async function getReservationsByPeriod(req, res) {
             return res.status(401).json({ error: "Unauthorized" });
         }
 
-        const businessId = req.user.businessId;
-        if (!businessId) {
-            logWarn('Reservation fetch by period failed - user has no business', {
-                userId: req.user.id,
-                email: req.user.email
-            });
-
-            return res.status(401).json({ error: "Unauthorized: no business context" });
-        }
-
         const { fromDate, toDate } = req.query;
 
         if (!fromDate || !toDate) {
             logWarn('Reservation fetch by period failed - missing date parameters', {
                 userId: req.user.id,
                 email: req.user.email,
-                businessId,
                 hasFromDate: !!fromDate,
                 hasToDate: !!toDate
             });
@@ -135,16 +124,51 @@ export async function getReservationsByPeriod(req, res) {
         const from = new Date(fromDate);
         const to = new Date(toDate);
 
+        let filterByUser = {};
+
+        // Business admins see all their businesses' reservations
+        if (req.user.role === "BUSINESS_ADMIN") {
+            const ownedBusinesses = await prisma.business.findMany({
+                where: { owner: req.user.id },
+                select: { id: true }
+            });
+
+            const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+            filterByUser = {
+                businessId: { in: ownedBusinessesIds }
+            };
+        } else {
+            // Workers/Managers see only their business's reservations
+            const businessId = req.user.businessId;
+            if (!businessId) {
+                logWarn('Reservation fetch by period failed - user has no business', {
+                    userId: req.user.id,
+                    email: req.user.email
+                });
+                return res.status(401).json({ error: "Unauthorized: no business context" });
+            }
+            filterByUser = {
+                businessId: businessId
+            };
+        }
+
         // Find reservations that overlap with the period
         const reservations = await prisma.reservation.findMany({
             where: {
-                businessId,
+                ...filterByUser,
                 startTime: { lt: to },   
                 endTime: { gt: from }    
             },
             include: {
                 places: true,
                 products: true,
+                business: {
+                    select: {
+                        id: true,
+                        name: true
+                    }
+                }
             },
             orderBy: { startTime: 'asc' }
         });
@@ -152,12 +176,12 @@ export async function getReservationsByPeriod(req, res) {
         logInfo('Reservations retrieved by period', {
             userId: req.user.id,
             email: req.user.email,
-            businessId,
+            businessId: req.user.businessId,
+            role: req.user.role,
             fromDate,
             toDate,
             reservationCount: reservations.length
         });
-
 
         res.status(200).json({ reservations });
 
@@ -182,19 +206,46 @@ export async function getAllReservations(req, res) {
             return res.status(401).json({ error: "Unauthorized" });
         }
 
-        const businessId = req.user.businessId;
-        if (!businessId) {
-            logWarn('All reservations fetch failed - user has no business', {
-                userId: req.user.id,
-                email: req.user.email
+        let filterByUser = {};
+
+        // Business admins see all their businesses' reservations
+        if (req.user.role === "BUSINESS_ADMIN") {
+            const ownedBusinesses = await prisma.business.findMany({
+                where: { owner: req.user.id },
+                select: { id: true }
             });
-            return res.status(401).json({ error: "Unauthorized: no business context" });
+
+            const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+            filterByUser = {
+                businessId: { in: ownedBusinessesIds }
+            };
+        } else {
+            // Workers/Managers see only their business's reservations
+            const businessId = req.user.businessId;
+            if (!businessId) {
+                logWarn('All reservations fetch failed - user has no business', {
+                    userId: req.user.id,
+                    email: req.user.email
+                });
+                return res.status(401).json({ error: "Unauthorized: no business context" });
+            }
+            filterByUser = {
+                businessId: businessId
+            };
         }
+
         const reservations = await prisma.reservation.findMany({
-            where: { businessId },
+            where: filterByUser,
             include: {
                 places: true,
                 products: true,
+                business: {
+                    select: {
+                        id: true,
+                        name: true
+                    }
+                }
             },
             orderBy: { startTime: "asc" }
         });
@@ -202,14 +253,95 @@ export async function getAllReservations(req, res) {
         logInfo('All reservations retrieved', {
             userId: req.user.id,
             email: req.user.email,
-            businessId,
+            businessId: req.user.businessId,
+            role: req.user.role,
             reservationCount: reservations.length
         });
-
 
         res.status(200).json({ reservations });
     } catch (error) {
         logError('Error in getAllReservations controller', error, {
+            userId: req.user?.id,
+            email: req.user?.email,
+            businessId: req.user?.businessId
+        });
+        res.status(500).json({ error: "Internal server error" });
+    }
+}
+
+export async function getUpcomingReservations(req, res) {
+    try {
+        if (!req.user) {
+            logWarn('Unauthorized getUpcomingReservations attempt', {
+                ip: req.ip
+            });
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        const currentTime = new Date();
+        let filterByUser = {};
+
+        // Business admins see all their businesses' reservations
+        if (req.user.role === "BUSINESS_ADMIN") {
+            const ownedBusinesses = await prisma.business.findMany({
+                where: { owner: req.user.id },
+                select: { id: true }
+            });
+
+            const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+            filterByUser = {
+                businessId: { in: ownedBusinessesIds },
+                startTime: { gt: currentTime }
+            };
+        } else {
+            // Workers/Managers see only their business's reservations
+            const businessId = req.user.businessId;
+            if (!businessId) {
+                logWarn('Upcoming reservations fetch failed - user has no business', {
+                    userId: req.user.id,
+                    email: req.user.email
+                });
+                return res.status(401).json({ error: "Unauthorized: no business context" });
+            }
+            filterByUser = {
+                businessId: businessId,
+                startTime: { gt: currentTime }
+            };
+        }
+
+        const reservations = await prisma.reservation.findMany({
+            where: filterByUser,
+            include: {
+                places: {
+                    select: {
+                        id: true,
+                        placeName: true, 
+                        type: true
+                    }
+                },
+                products: true,
+                business: {
+                    select: {
+                        id: true,
+                        name: true
+                    }
+                }
+            },
+            orderBy: { startTime: "asc" }
+        });
+
+        logInfo('Upcoming reservations retrieved', {
+            userId: req.user.id,
+            email: req.user.email,
+            businessId: req.user.businessId,
+            role: req.user.role,
+            reservationCount: reservations.length
+        });
+
+        res.status(200).json({ reservations });
+    } catch (error) {
+        logError('Error in getUpcomingReservations controller', error, {
             userId: req.user?.id,
             email: req.user?.email,
             businessId: req.user?.businessId
@@ -288,7 +420,7 @@ export async function updateReservation(req, res) {
 
         const businessId = req.user.businessId;
         if (!businessId) {
-            logWarn('Reservatinos update failed - user has no business', {
+            logWarn('Reservation update failed - user has no business', {
                 userId: req.user.id,
                 email: req.user.email,
                 reservationId: id

@@ -3,7 +3,6 @@ import { X, Printer, Download, Receipt } from 'lucide-react';
 
 export function ReceiptModal({ order, business, onCancel }) {
     if (!order) return null;
-
     const {
         tableName,
         items = [],
@@ -12,16 +11,31 @@ export function ReceiptModal({ order, business, onCancel }) {
         createdAt
     } = order;
 
-    // Calculate Subtotal from items
+    // Group identical items together
+    const groupedItems = items.reduce((acc, item) => {
+        const key = `${item.displayName}-${item.unitPrice}`;
+        if (!acc[key]) {
+            acc[key] = {
+                displayName: item.displayName,
+                unitPrice: item.unitPrice,
+                taxRate: item.taxRate,
+                amount: 0,
+                totalPrice: 0
+            };
+        }
+        acc[key].amount += item.amount;
+        acc[key].totalPrice += item.totalPrice;
+        return acc;
+    }, {});
+
+    const groupedItemsArray = Object.values(groupedItems);
+
     const subtotalItems = items.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
 
-    // Calculate Final Total
     const tipAmount = Number(tip) || 0;
     const finalTotal = subtotalItems + tipAmount;
-
-    // 3. Tax Breakdown
     const taxBreakdown = items.reduce((acc, item) => {
-        const taxRate = String(item.taxRate || 0); // keys as string
+        const taxRate = String(item.taxRate || 0); 
         const taxAmount = item.totalPrice - (item.totalPrice / (1 + taxRate / 100));
 
         if (!acc[taxRate]) {
@@ -61,7 +75,7 @@ export function ReceiptModal({ order, business, onCancel }) {
 
                 {/* Items List */}
                 <div className="flex-1 overflow-y-auto px-8 py-6 space-y-4">
-                    {items.map((item, idx) => (
+                    {groupedItemsArray.map((item, idx) => (
                         <div key={idx} className="flex justify-between items-start text-sm">
                             <div className="flex-1 pr-4">
                                 <div className="font-semibold text-slate-800">{item.displayName}</div>
@@ -82,8 +96,6 @@ export function ReceiptModal({ order, business, onCancel }) {
                         <span>Subtotal</span>
                         <span>{subtotalItems.toFixed(2)} €</span>
                     </div>
-
-
 
                     {tip > 0 && (
                         <div className="flex justify-between text-sm text-slate-600">

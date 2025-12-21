@@ -502,21 +502,20 @@ function Taxes({ user }) {
             {showModal && (
                 <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                     <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-2xl w-full border border-slate-500/30 p-6 max-h-[90vh] overflow-y-auto">
-                        <h2 className="text-2xl font-bold text-white mb-6">
-                            {editingTaxGroup ? 'Edit Tax' : 'Create Tax'}
-                        </h2>
+                        <div className="flex items-center gap-4 mb-6">
+                            <div className="w-16 h-16 rounded-full bg-slate-500/30 flex items-center justify-center flex-shrink-0">
+                                <Percent className="w-8 h-8 text-white opacity-90" />
+                            </div>
+                            <h2 className="text-2xl font-bold text-white">
+                                {editingTaxGroup ? 'Edit Tax' : 'Create Tax'}
+                            </h2>
+                        </div>
 
                         {error && (
                             <div className="mb-4 bg-red-500/20 border border-red-500/40 text-red-100 px-4 py-3 rounded-xl">
                                 {error}
                             </div>
                         )}
-
-                        <div className="flex justify-center mb-6">
-                            <div className="w-20 h-20 rounded-full bg-slate-500/30 flex items-center justify-center">
-                                <Percent className="w-10 h-10 text-white opacity-90" />
-                            </div>
-                        </div>
 
                         {/* Business Selection */}
                         {user.role === 'BUSINESS_ADMIN' && businesses.length > 0 && (
@@ -525,26 +524,53 @@ function Taxes({ user }) {
                                     <Building2 className="w-5 h-5" />
                                     Select Business(es)
                                 </h3>
-                                <div className="space-y-2 max-h-48 overflow-y-auto">
+                                <div className="space-y-2 max-h-48 overflow-y-auto pr-1 
+                                    [&::-webkit-scrollbar]:w-2 
+                                    [&::-webkit-scrollbar-track]:bg-slate-700/30 
+                                    [&::-webkit-scrollbar-thumb]:bg-slate-500/50 
+                                    [&::-webkit-scrollbar-thumb]:rounded-full 
+                                    [&::-webkit-scrollbar-thumb:hover]:bg-slate-500/70
+                                    scrollbar-thin scrollbar-track-slate-700/30 scrollbar-thumb-slate-500/50">
                                     {businesses.map((business) => {
                                         const isChecked = selectedBusinessIds.includes(business.id);
                                         return (
-                                            <label 
+                                            <div
                                                 key={business.id}
-                                                className="flex items-center p-3 bg-slate-600/50 hover:bg-slate-600/70 cursor-pointer border border-slate-500/30 rounded-lg transition"
-                                            >
-                                                <input
-                                                    type="checkbox"
-                                                    checked={isChecked}
-                                                    onChange={() => toggleBusinessSelection(business.id)}
-                                                    disabled={actionLoading}
-                                                    className="w-5 h-5 mr-3 cursor-pointer"
-                                                />
+                                                onClick={() => !actionLoading && toggleBusinessSelection(business.id)}
+                                                className={`group flex items-center p-3 rounded-lg border cursor-pointer transition-all
+                                                    ${actionLoading ? 'cursor-not-allowed opacity-50' : 'hover:bg-slate-600/30'}
+                                                    ${isChecked
+                                                    ? 'bg-slate-600/30 border-indigo-300/40'
+                                                    : 'bg-slate-700/50 border-slate-500/30'
+                                                    }
+                                                `}
+                                                >
+                                                <div
+                                                    className={`relative w-5 h-5 mr-3 flex items-center justify-center rounded-md border transition-all
+                                                    ${isChecked
+                                                        ? 'bg-indigo-400 border-indigo-300'
+                                                        : 'bg-transparent border-slate-400/40 group-hover:border-slate-300/70'
+                                                    }
+                                                    `}
+                                                >
+                                                    {isChecked && (
+                                                    <svg
+                                                        className="w-3.5 h-3.5 text-white"
+                                                        viewBox="0 0 24 24"
+                                                        fill="none"
+                                                        stroke="currentColor"
+                                                        strokeWidth="3"
+                                                    >
+                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                                                    </svg>
+                                                    )}
+                                                </div>
+
                                                 <div className="flex-1">
                                                     <p className="font-medium text-white">{business.name}</p>
-                                                    <p className="text-sm text-slate-300">{business.country}</p>
+                                                    <p className="text-sm text-slate-400">{business.country}</p>
                                                 </div>
-                                            </label>
+                                            </div>
                                         );
                                     })}
                                 </div>
@@ -554,18 +580,37 @@ function Taxes({ user }) {
                             </div>
                         )}
 
-                        <div className="space-y-4 mb-6">
-                            <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-4 mb-6">
+                        <div className="grid grid-cols-2 gap-3">
+                            <div>
+                                <label className="block text-sm font-medium text-slate-300 mb-1">
+                                    Title
+                                </label>
                                 <input
                                     type="text"
                                     name="title"
                                     value={formData.title}
-                                    onChange={handleInputChange}
-                                    placeholder="Title"
+                                    onChange={(e) => {
+                                        const value = e.target.value;
+                                        if (value === '' || /^\d+$/.test(value)) {
+                                        setFormData({ ...formData, title: value });
+                                        }
+                                    }}
+                                    onKeyDown={(e) => {
+                                        if (!/\d|Backspace|Delete|Tab|ArrowLeft|ArrowRight|ArrowUp|ArrowDown/.test(e.key)) {
+                                        e.preventDefault();
+                                        }
+                                    }}
+                                    placeholder="Enter tax title"
                                     required
                                     disabled={actionLoading}
-                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
-                                />
+                                    className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
+                                    />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-300 mb-1">
+                                    Value (%)
+                                </label>
                                 <input
                                     type="number"
                                     name="value"
@@ -573,67 +618,79 @@ function Taxes({ user }) {
                                     step={1}
                                     value={formData.value}
                                     onChange={handleInputChange}
-                                    placeholder="Value (%)"
+                                    placeholder="Enter percentage"
                                     required
                                     disabled={actionLoading}
-                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
+                                    className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [&::-moz-appearance]:textfield"
                                 />
                             </div>
-                            <div className="grid grid-cols-2 gap-3">
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            <div>
+                                <label className="block text-sm font-medium text-slate-300 mb-1">
+                                    Start Date
+                                </label>
                                 <input
                                     type="date"
                                     min={new Date().toISOString().split("T")[0]}
                                     name="effectiveFrom"
                                     value={formData.effectiveFrom ? formData.effectiveFrom.split("T")[0] : ""}
                                     onChange={handleInputChange}
-                                    placeholder="Start date"
+                                    placeholder="Select start date"
                                     disabled={actionLoading}
-                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
+                                    className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                 />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-300 mb-1">
+                                    End Date (Optional)
+                                </label>
                                 <input
                                     type="date"
                                     min={new Date().toISOString().split("T")[0]}
                                     name="effectiveTo"
                                     value={formData.effectiveTo ? formData.effectiveTo.split("T")[0] : ""}
                                     onChange={handleInputChange}
-                                    placeholder="End date (optional)"
+                                    placeholder="Select end date"
                                     disabled={actionLoading}
-                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
+                                    className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                 />
                             </div>
-                            <div className="grid grid-cols-2 gap-3">
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            <div>
+                                <label className="block text-sm font-medium text-slate-300 mb-1">
+                                    Country
+                                </label>
                                 <input
                                     type="text"
                                     name="country"
                                     value={formData.country}
                                     onChange={handleInputChange}
-                                    placeholder="Country"
+                                    placeholder="Enter country"
                                     required
                                     disabled={actionLoading}
-                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
+                                    className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                 />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-300 mb-1">
+                                    Region (Optional)
+                                </label>
                                 <input
                                     type="text"
                                     name="region"
                                     value={formData.region}
                                     onChange={handleInputChange}
-                                    placeholder="Region (optional)"
+                                    placeholder="Enter region"
                                     disabled={actionLoading}
-                                    className="px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
+                                    className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                 />
                             </div>
                         </div>
+                    </div>
 
                         <div className="flex gap-3">
-                            {editingTaxGroup && (
-                                <button 
-                                    onClick={handleDeleteClick}
-                                    disabled={actionLoading}
-                                    className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition disabled:opacity-50"
-                                >
-                                    Delete All
-                                </button>
-                            )}
                             <button 
                                 onClick={() => {
                                     setShowModal(false);
@@ -644,6 +701,15 @@ function Taxes({ user }) {
                             >
                                 Cancel
                             </button>
+                            {editingTaxGroup && (
+                                <button 
+                                    onClick={handleDeleteClick}
+                                    disabled={actionLoading}
+                                    className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition disabled:opacity-50"
+                                >
+                                    Delete All
+                                </button>
+                            )}
                             <button 
                                 onClick={handleSave}
                                 disabled={actionLoading}
