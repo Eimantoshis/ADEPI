@@ -1,74 +1,76 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, AlertCircle, CheckCircle, X, Archive } from 'lucide-react';
+import { ArrowLeft, AlertCircle, CheckCircle, X, Archive, ReceiptText, RotateCcw } from 'lucide-react';
+import { ReceiptModal } from "../../components/orders/ReceiptModal";
+import "../../print.css";
 
 function capitalizeFirst(str) {
-  if (!str) return "";
-  return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+    if (!str) return "";
+    return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
 }
 
 function formatTimeAgo(value) {
-  const createdTime = new Date(value).getTime();
-  const now = Date.now();
-  const diffMs = now - createdTime;
-  const diffMinutes = Math.floor(diffMs / 60000);
+    const createdTime = new Date(value).getTime();
+    const now = Date.now();
+    const diffMs = now - createdTime;
+    const diffMinutes = Math.floor(diffMs / 60000);
 
-  if (diffMinutes < 1) return "Just now";
-  if (diffMinutes === 1) return "1 min ago";
-  if (diffMinutes < 60) return `${diffMinutes} mins ago`;
+    if (diffMinutes < 1) return "Just now";
+    if (diffMinutes === 1) return "1 min ago";
+    if (diffMinutes < 60) return `${diffMinutes} mins ago`;
 
-  const diffHours = Math.floor(diffMinutes / 60);
-  if (diffHours === 1) return "1 hour ago";
-  if (diffHours < 24) return `${diffHours} hours ago`;
+    const diffHours = Math.floor(diffMinutes / 60);
+    if (diffHours === 1) return "1 hour ago";
+    if (diffHours < 24) return `${diffHours} hours ago`;
 
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return "1 day ago";
-  return `${diffDays} days ago`;
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays === 1) return "1 day ago";
+    return `${diffDays} days ago`;
 }
 
 // Helper function to get status configuration
 const getStatusConfig = (status) => {
-  switch (status?.toUpperCase()) {
-    case "PAID":
-      return {
-        border: "border-green-500/30",
-        text: "text-green-300",
-        bg: "bg-green-500/10",
-        icon: "💰",
-        label: "Paid"
-      };
-    case "CANCELLED":
-      return {
-        border: "border-red-500/30",
-        text: "text-red-300",
-        bg: "bg-red-500/10",
-        icon: "❌",
-        label: "Cancelled"
-      };
-    case "REFUNDED":
-      return {
-        border: "border-yellow-500/30",
-        text: "text-yellow-300",
-        bg: "bg-yellow-500/10",
-        icon: "↩️",
-        label: "Refunded"
-      };
-    case "IN_PROGRESS":
-      return {
-        border: "border-blue-500/30",
-        text: "text-blue-300",
-        bg: "bg-blue-500/10",
-        icon: "⏳",
-        label: "In Progress"
-      };
-    default:
-      return {
-        border: "border-slate-500/30",
-        text: "text-slate-300",
-        bg: "bg-slate-500/10",
-        icon: "❓",
-        label: capitalizeFirst(status) || "Unknown"
-      };
-  }
+    switch (status?.toUpperCase()) {
+        case "PAID":
+            return {
+                border: "border-green-500/30",
+                text: "text-green-300",
+                bg: "bg-green-500/10",
+                icon: "💰",
+                label: "Paid"
+            };
+        case "CANCELLED":
+            return {
+                border: "border-red-500/30",
+                text: "text-red-300",
+                bg: "bg-red-500/10",
+                icon: "❌",
+                label: "Cancelled"
+            };
+        case "REFUNDED":
+            return {
+                border: "border-yellow-500/30",
+                text: "text-yellow-300",
+                bg: "bg-yellow-500/10",
+                icon: "↩️",
+                label: "Refunded"
+            };
+        case "IN_PROGRESS":
+            return {
+                border: "border-blue-500/30",
+                text: "text-blue-300",
+                bg: "bg-blue-500/10",
+                icon: "⏳",
+                label: "In Progress"
+            };
+        default:
+            return {
+                border: "border-slate-500/30",
+                text: "text-slate-300",
+                bg: "bg-slate-500/10",
+                icon: "❓",
+                label: capitalizeFirst(status) || "Unknown"
+            };
+    }
 };
 
 function ClosedOrdersPage({ user }) {
@@ -87,6 +89,10 @@ function ClosedOrdersPage({ user }) {
     const [showSuccessPopup, setShowSuccessPopup] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
 
+    const [showReceipt, setShowReceipt] = useState(false);
+    const [orderForReceipt, setOrderForReceipt] = useState(null);
+    const [businessData, setBusinessData] = useState(null);
+
     const handleOrderClick = (orderId) => {
         setSelectedOrder(orders.find(order => order.id === orderId));
     };
@@ -95,7 +101,7 @@ function ClosedOrdersPage({ user }) {
         if (selectedOrder && user?.role === "BUSINESS_ADMIN") {
             setShowNoRefundBusinessAdminDialog(true);
         }
-        else if(selectedOrder && selectedOrder.status === "PAID") {
+        else if (selectedOrder && selectedOrder.status === "PAID") {
             setConfirmAction({
                 type: 'refund',
                 title: 'Refund Order',
@@ -107,7 +113,7 @@ function ClosedOrdersPage({ user }) {
             });
             setShowConfirmDialog(true);
         }
-        else if(selectedOrder) {
+        else if (selectedOrder) {
             setShowNoRefundDialog(true);
         }
     }, [selectedOrder]);
@@ -116,7 +122,7 @@ function ClosedOrdersPage({ user }) {
         setShowConfirmDialog(false);
         setError('');
         setActionLoading(true);
-        
+
         try {
             const res = await fetch(`/api/orders/closed/${selectedOrder.id}`, {
                 method: "PUT",
@@ -147,6 +153,21 @@ function ClosedOrdersPage({ user }) {
     };
 
     useEffect(() => {
+        const fetchBusiness = async () => {
+            try {
+                const res = await fetch("/api/business", { credentials: "include" });
+                const data = await res.json();
+                if (res.ok && data.businesses?.length > 0) {
+                    setBusinessData(data.businesses[0]);
+                }
+            } catch (e) {
+                console.error("Failed to fetch business data", e);
+            }
+        };
+        fetchBusiness();
+    }, []);
+
+    useEffect(() => {
         if (showSuccessPopup) {
             const timer = setTimeout(() => {
                 setShowSuccessPopup(false);
@@ -174,6 +195,13 @@ function ClosedOrdersPage({ user }) {
                 payments: o.payments,
                 user: o.user,
                 status: o.status,
+                items: o.items?.map(i => ({
+                    displayName: i.product.name,
+                    amount: i.amount,
+                    unitPrice: Number(i.price),
+                    totalPrice: Number(i.price) * i.amount,
+                    taxRate: Number(i.product.tax?.value || 0)
+                })) || []
             }));
 
             setOrders(mapped);
@@ -201,7 +229,7 @@ function ClosedOrdersPage({ user }) {
             </div>
         );
     }
-    
+
     if (error && !showConfirmDialog) {
         return (
             <div className="min-h-screen bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center">
@@ -212,7 +240,7 @@ function ClosedOrdersPage({ user }) {
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-700 to-slate-900">
-            <div className="max-w-7xl mx-auto px-8 py-6">
+            <div id="page-content" className="max-w-7xl mx-auto px-8 py-6">
                 <button
                     onClick={() => window.history.back()}
                     className="flex items-center text-slate-300 hover:text-white mb-6 transition-colors"
@@ -239,12 +267,10 @@ function ClosedOrdersPage({ user }) {
                     <div className="space-y-4">
                         {orders.map((order) => {
                             const statusConfig = getStatusConfig(order.status);
-                            
                             return (
                                 <div
                                     key={order.id}
-                                    onClick={() => handleOrderClick(order.id)}
-                                    className="bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 hover:border-slate-400/30 rounded-2xl p-6 cursor-pointer hover:bg-slate-600/20 transition group"
+                                    className="bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 hover:border-slate-400/30 rounded-2xl p-6 transition group"
                                 >
                                     <div className="flex justify-between items-start">
                                         <div>
@@ -261,7 +287,7 @@ function ClosedOrdersPage({ user }) {
                                                 {formatTimeAgo(order.createdAt)}
                                             </p>
                                         </div>
-                                        <div className="text-right">
+                                        <div className="flex flex-col items-end gap-2">
                                             {order.status && (
                                                 <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg mb-2 border ${statusConfig.border} ${statusConfig.bg} group-hover:scale-105 transition-transform`}>
                                                     <span className={statusConfig.text}>{statusConfig.icon}</span>
@@ -270,9 +296,38 @@ function ClosedOrdersPage({ user }) {
                                                     </span>
                                                 </div>
                                             )}
-                                            <p className="text-2xl font-bold text-white">
+                                            <div className="text-2xl font-bold text-white mb-2">
                                                 {order.total.toFixed(2)} €
-                                            </p>
+                                            </div>
+                                            <div className="flex gap-2">
+                                                {order.status === 'PAID' && (
+                                                    <button
+                                                        onClick={() => handleOrderClick(order.id)}
+                                                        className="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-200 rounded-xl text-sm font-semibold border border-red-500/20 transition-all flex items-center gap-2"
+                                                    >
+                                                        <RotateCcw className="w-4 h-4" />
+                                                        Refund
+                                                    </button>
+                                                )}
+                                                <button
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setOrderForReceipt({
+                                                            tableName: order.tableName,
+                                                            items: order.items,
+                                                            total: order.total,
+                                                            tip: order.payments?.[0]?.tip || 0,
+                                                            paymentType: order.payments?.[0]?.paymentType || 'CASH',
+                                                            createdAt: order.createdAt
+                                                        });
+                                                        setShowReceipt(true);
+                                                    }}
+                                                    className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-sm font-semibold border border-white/20 transition-all flex items-center gap-2"
+                                                >
+                                                    <ReceiptText className="w-4 h-4" />
+                                                    View Receipt
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -293,11 +348,9 @@ function ClosedOrdersPage({ user }) {
                                     {confirmAction.title}
                                 </h3>
                             </div>
-                            
                             <p className="text-slate-200 mb-6 ml-16">
                                 {confirmAction.message}
                             </p>
-                            
                             <div className="flex justify-end gap-3">
                                 <button
                                     onClick={() => {
@@ -332,11 +385,9 @@ function ClosedOrdersPage({ user }) {
                                     Order {capitalizeFirst(selectedOrder.status)}
                                 </h3>
                             </div>
-                            
                             <p className="text-slate-200 mb-6 ml-16">
                                 Order with status {capitalizeFirst(selectedOrder.status)} cannot be refunded.
                             </p>
-                            
                             <div className="flex justify-end">
                                 <button
                                     onClick={() => {
@@ -364,11 +415,11 @@ function ClosedOrdersPage({ user }) {
                                     Order {capitalizeFirst(selectedOrder.status)}
                                 </h3>
                             </div>
-                            
+
                             <p className="text-slate-200 mb-6 ml-16">
                                 Orders cannot be refunded or manipulated by the business owner.
                             </p>
-                            
+
                             <div className="flex justify-end">
                                 <button
                                     onClick={() => {
@@ -420,6 +471,14 @@ function ClosedOrdersPage({ user }) {
                     }
                 `}</style>
             </div>
+
+            {showReceipt && orderForReceipt && (
+                <ReceiptModal
+                    order={orderForReceipt}
+                    business={businessData}
+                    onCancel={() => setShowReceipt(false)}
+                />
+            )}
         </div>
     );
 }

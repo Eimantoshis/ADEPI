@@ -24,7 +24,9 @@ export function OrderPaymentModal({
   onCancel,
   onConfirm,
 }) {
-  const [paidAmount, setPaidAmount] = useState(total.toFixed(2));
+  const grandTotal = total;
+
+  const [paidAmount, setPaidAmount] = useState(grandTotal.toFixed(2));
   const [tip, setTip] = useState("0.00");
   const [paymentType, setPaymentType] = useState("CARD");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -33,15 +35,15 @@ export function OrderPaymentModal({
 
   // Sync paid amount when payment type or total changes
   useEffect(() => {
-    setPaidAmount(total.toFixed(2));
-  }, [paymentType, total]);
+    setPaidAmount(grandTotal.toFixed(2));
+  }, [paymentType, grandTotal]);
 
   const paid = parseFloat(paidAmount) || 0;
   const tipValue = parseFloat(tip) || 0;
 
   const change =
     paymentType === "CASH"
-      ? paid - total
+      ? paid - grandTotal
       : 0;
 
   const handleConfirm = async () => {
@@ -68,6 +70,7 @@ export function OrderPaymentModal({
       paymentType,
       tip: tipValue,
       paymentMethodId: paymentMethod.id,
+      itemsTotal: total,
     });
 };
   const handlePaidAmountChange = (e) => {
@@ -133,16 +136,24 @@ export function OrderPaymentModal({
             ))}
           </div>
 
+          {/* Totals Breakdown */}
+          <div className="bg-white/5 p-4 rounded-xl space-y-2 border border-white/10">
+            <div className="flex justify-between text-white font-bold">
+              <span>Total</span>
+              <span>{grandTotal.toFixed(2)} €</span>
+            </div>
+          </div>
+
           {/* Amount paid */}
           <div>
-            <label className="text-slate-300 text-sm">Amount paid</label>
+            <label className="text-slate-300 text-sm font-medium">Amount paid</label>
             <input
               type="number"
               step="0.01"
               value={paidAmount}
               onChange={handlePaidAmountChange}
               readOnly={paymentType !== "CASH"}
-              className="w-full mt-1 px-4 py-3 bg-slate-700 text-white rounded-lg"
+              className="w-full mt-1 px-4 py-3 bg-slate-700/50 border border-slate-500/30 text-white rounded-xl focus:outline-none focus:border-slate-400"
             />
           </div>
 
