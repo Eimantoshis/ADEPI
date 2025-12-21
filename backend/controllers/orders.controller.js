@@ -43,10 +43,29 @@ export const getOrders = async (req, res) => {
       return res.status(401).json({ error: "Unauthorized" });
     }
 
+    let filterByUser = {};
+
+    if(req.user.role === "BUSINESS_ADMIN") {
+      const ownedBusinesses = await prisma.business.findMany({
+        where : { owner: req.user.id },
+        select: { id: true }
+      })
+
+      const ownedBusinessesIds = ownedBusinesses.map(b => b.id);
+
+      filterByUser = {
+        businessId: { in: ownedBusinessesIds }
+      }
+    } else {
+      filterByUser = {
+        business: {
+          users: { some: { id: req.user.id } },
+        }
+      }
+    }
+
     const where = {
-      business: {
-        users: { some: { id: req.user.id } },
-      },
+      ...filterByUser,
     };
 
     if (status) {
@@ -639,29 +658,30 @@ export const refundOrder = async (req, res) => {
       });
       return res.status(404).json({ error: "Order not found" });
     }
+    if (existing.payments[0]?.paymentType=== "CARD"){
+      const cardPayment = existing.payments[0];
 
-    const cardPayment = existing.payments[0];
-
-    if (cardPayment) {
-      try {
-        await stripe.refunds.create({
-          payment_intent: cardPayment.paymentId,
-        });
-        logInfo('Stripe refund successful', {
-          userId: req.user.id,
-          email: req.user.email,
-          orderId,
-          paymentId: cardPayment.paymentId
-        });
-      } 
-      catch (stripeError) {
-        logError('Stripe refund failed', stripeError, {
-          userId: req.user.id,
-          email: req.user.email,
-          orderId,
-          paymentId: cardPayment.paymentId
-        });
-        return res.status(500).json({ error: "Stripe refund failed" });
+      if (cardPayment) {
+        try {
+          await stripe.refunds.create({
+            payment_intent: cardPayment.paymentId,
+          });
+          logInfo('Stripe refund successful', {
+            userId: req.user.id,
+            email: req.user.email,
+            orderId,
+            paymentId: cardPayment.paymentId
+          });
+        } 
+        catch (stripeError) {
+          logError('Stripe refund failed', stripeError, {
+            userId: req.user.id,
+            email: req.user.email,
+            orderId,
+            paymentId: cardPayment.paymentId
+          });
+          return res.status(500).json({ error: "Stripe refund failed" });
+        }
       }
     }
     

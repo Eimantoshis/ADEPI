@@ -1,14 +1,77 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle, X } from 'lucide-react';
-import { BackButton } from "../../components/BackButton";
-import { OrderListCard } from "../../components/OrderListCard";
+import { ArrowLeft, AlertCircle, CheckCircle, X, Archive } from 'lucide-react';
 
 function capitalizeFirst(str) {
   if (!str) return "";
   return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
 }
 
-function ClosedOrdersPage() {
+function formatTimeAgo(value) {
+  const createdTime = new Date(value).getTime();
+  const now = Date.now();
+  const diffMs = now - createdTime;
+  const diffMinutes = Math.floor(diffMs / 60000);
+
+  if (diffMinutes < 1) return "Just now";
+  if (diffMinutes === 1) return "1 min ago";
+  if (diffMinutes < 60) return `${diffMinutes} mins ago`;
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours === 1) return "1 hour ago";
+  if (diffHours < 24) return `${diffHours} hours ago`;
+
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return "1 day ago";
+  return `${diffDays} days ago`;
+}
+
+// Helper function to get status configuration
+const getStatusConfig = (status) => {
+  switch (status?.toUpperCase()) {
+    case "PAID":
+      return {
+        border: "border-green-500/30",
+        text: "text-green-300",
+        bg: "bg-green-500/10",
+        icon: "💰",
+        label: "Paid"
+      };
+    case "CANCELLED":
+      return {
+        border: "border-red-500/30",
+        text: "text-red-300",
+        bg: "bg-red-500/10",
+        icon: "❌",
+        label: "Cancelled"
+      };
+    case "REFUNDED":
+      return {
+        border: "border-yellow-500/30",
+        text: "text-yellow-300",
+        bg: "bg-yellow-500/10",
+        icon: "↩️",
+        label: "Refunded"
+      };
+    case "IN_PROGRESS":
+      return {
+        border: "border-blue-500/30",
+        text: "text-blue-300",
+        bg: "bg-blue-500/10",
+        icon: "⏳",
+        label: "In Progress"
+      };
+    default:
+      return {
+        border: "border-slate-500/30",
+        text: "text-slate-300",
+        bg: "bg-slate-500/10",
+        icon: "❓",
+        label: capitalizeFirst(status) || "Unknown"
+      };
+  }
+};
+
+function ClosedOrdersPage({ user }) {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -17,6 +80,7 @@ function ClosedOrdersPage() {
     const [confirmAction, setConfirmAction] = useState(null);
     const [showConfirmDialog, setShowConfirmDialog] = useState(false);
     const [showNoRefundDialog, setShowNoRefundDialog] = useState(false);
+    const [showNoRefundBusinessAdminDialog, setShowNoRefundBusinessAdminDialog] = useState(false);
 
     const [selectedOrder, setSelectedOrder] = useState(null);
 
@@ -28,7 +92,10 @@ function ClosedOrdersPage() {
     };
 
     useEffect(() => {
-        if(selectedOrder && selectedOrder.status === "PAID") {
+        if (selectedOrder && user?.role === "BUSINESS_ADMIN") {
+            setShowNoRefundBusinessAdminDialog(true);
+        }
+        else if(selectedOrder && selectedOrder.status === "PAID") {
             setConfirmAction({
                 type: 'refund',
                 title: 'Refund Order',
@@ -127,150 +194,232 @@ function ClosedOrdersPage() {
         setShowSuccessPopup(true);
     };
 
-    const totalClosed = orders.length;
-
-    if (loading)
+    if (loading) {
         return (
-            <div className="flex items-center justify-center h-screen text-2xl font-semibold">
-                Loading orders...
+            <div className="min-h-screen bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center">
+                <p className="text-2xl font-semibold text-white">Loading orders...</p>
             </div>
         );
-    if (error && !showConfirmDialog) return <p>Error: {error}</p>;
+    }
+    
+    if (error && !showConfirmDialog) {
+        return (
+            <div className="min-h-screen bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center">
+                <p className="text-xl text-red-300">Error: {error}</p>
+            </div>
+        );
+    }
 
     return (
-        <div>
-            <BackButton to="/orders" /> {/* To make it go to main page */}
+        <div className="min-h-screen bg-gradient-to-br from-slate-700 to-slate-900">
+            <div className="max-w-7xl mx-auto px-8 py-6">
+                <button
+                    onClick={() => window.history.back()}
+                    className="flex items-center text-slate-300 hover:text-white mb-6 transition-colors"
+                >
+                    <ArrowLeft className="w-5 h-5 mr-2" />
+                    Back to Orders
+                </button>
 
-            <div className="flex justify-between items-center p-4 px-10">
-                <div>Closed Orders</div>
-                <div>Total: {totalClosed}</div>
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+                    <div>
+                        <h1 className="text-3xl font-bold text-white mb-1">Closed Orders</h1>
+                        <p className="text-sm text-slate-300">
+                            Total: {orders.length} {orders.length === 1 ? 'order' : 'orders'}
+                        </p>
+                    </div>
+                </div>
+
+                {orders.length === 0 ? (
+                    <div className="text-center py-16 bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 rounded-2xl">
+                        <Archive className="w-16 h-16 text-slate-400 mx-auto mb-4" />
+                        <p className="text-slate-300 text-lg">No closed orders yet</p>
+                    </div>
+                ) : (
+                    <div className="space-y-4">
+                        {orders.map((order) => {
+                            const statusConfig = getStatusConfig(order.status);
+                            
+                            return (
+                                <div
+                                    key={order.id}
+                                    onClick={() => handleOrderClick(order.id)}
+                                    className="bg-gradient-to-br from-slate-600/30 to-slate-700/20 backdrop-blur-md border border-slate-500/20 hover:border-slate-400/30 rounded-2xl p-6 cursor-pointer hover:bg-slate-600/20 transition group"
+                                >
+                                    <div className="flex justify-between items-start">
+                                        <div>
+                                            <h3 className="text-xl font-semibold text-white mb-1">
+                                                {order.tableName}
+                                            </h3>
+                                            {order.user && (
+                                                <p className="text-sm text-slate-300 mb-1">
+                                                    Handled by: {order.user.name} {order.user.surname}
+                                                </p>
+                                            )}
+                                            <p className="text-sm text-slate-400 flex items-center">
+                                                <span className="mr-1">⏱</span>
+                                                {formatTimeAgo(order.createdAt)}
+                                            </p>
+                                        </div>
+                                        <div className="text-right">
+                                            {order.status && (
+                                                <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg mb-2 border ${statusConfig.border} ${statusConfig.bg} group-hover:scale-105 transition-transform`}>
+                                                    <span className={statusConfig.text}>{statusConfig.icon}</span>
+                                                    <span className={`text-sm font-medium ${statusConfig.text}`}>
+                                                        {statusConfig.label}
+                                                    </span>
+                                                </div>
+                                            )}
+                                            <p className="text-2xl font-bold text-white">
+                                                {order.total.toFixed(2)} €
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+
+                {/* Confirmation Dialog For Refund */}
+                {showConfirmDialog && confirmAction && selectedOrder?.status === "PAID" && (
+                    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
+                        <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30 p-6">
+                            <div className="flex items-center mb-4">
+                                <div className="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center mr-4 border border-orange-400/30">
+                                    <AlertCircle className="w-6 h-6 text-orange-300" />
+                                </div>
+                                <h3 className="text-xl font-semibold text-white">
+                                    {confirmAction.title}
+                                </h3>
+                            </div>
+                            
+                            <p className="text-slate-200 mb-6 ml-16">
+                                {confirmAction.message}
+                            </p>
+                            
+                            <div className="flex justify-end gap-3">
+                                <button
+                                    onClick={() => {
+                                        setSelectedOrder(null);
+                                        setShowConfirmDialog(false);
+                                    }}
+                                    className="px-5 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={confirmAction.onConfirm}
+                                    disabled={actionLoading}
+                                    className="px-5 py-2 font-semibold text-white transition rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50"
+                                >
+                                    {actionLoading ? confirmAction.confirmingText : confirmAction.confirmText}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* No Refund Dialog */}
+                {showNoRefundDialog && selectedOrder && (selectedOrder.status === "REFUNDED" || selectedOrder.status === "CANCELLED") && (
+                    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
+                        <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30 p-6">
+                            <div className="flex items-center mb-4">
+                                <div className="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center mr-4 border border-orange-400/30">
+                                    <AlertCircle className="w-6 h-6 text-orange-300" />
+                                </div>
+                                <h3 className="text-xl font-semibold text-white">
+                                    Order {capitalizeFirst(selectedOrder.status)}
+                                </h3>
+                            </div>
+                            
+                            <p className="text-slate-200 mb-6 ml-16">
+                                Order with status {capitalizeFirst(selectedOrder.status)} cannot be refunded.
+                            </p>
+                            
+                            <div className="flex justify-end">
+                                <button
+                                    onClick={() => {
+                                        setSelectedOrder(null);
+                                        setShowNoRefundDialog(false);
+                                    }}
+                                    className="px-5 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500"
+                                >
+                                    Ok
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* No Refund for Business Owner Dialog */}
+                {showNoRefundBusinessAdminDialog && user?.role === "BUSINESS_ADMIN" && (
+                    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
+                        <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30 p-6">
+                            <div className="flex items-center mb-4">
+                                <div className="w-12 h-12 rounded-full bg-orange-500/20 flex items-center justify-center mr-4 border border-orange-400/30">
+                                    <AlertCircle className="w-6 h-6 text-orange-300" />
+                                </div>
+                                <h3 className="text-xl font-semibold text-white">
+                                    Order {capitalizeFirst(selectedOrder.status)}
+                                </h3>
+                            </div>
+                            
+                            <p className="text-slate-200 mb-6 ml-16">
+                                Orders cannot be refunded or manipulated by the business owner.
+                            </p>
+                            
+                            <div className="flex justify-end">
+                                <button
+                                    onClick={() => {
+                                        setSelectedOrder(null);
+                                        setShowNoRefundBusinessAdminDialog(false);
+                                    }}
+                                    className="px-5 py-2 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500"
+                                >
+                                    Ok
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Success Popup */}
+                {showSuccessPopup && (
+                    <div className="fixed top-4 right-4 z-[70] animate-slide-in">
+                        <div className="bg-slate-700/95 backdrop-blur-md rounded-xl shadow-lg border border-green-500/40 p-4 flex items-center gap-3 min-w-[300px]">
+                            <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0 border border-green-400/30">
+                                <CheckCircle className="w-6 h-6 text-green-300" />
+                            </div>
+                            <p className="text-white font-medium flex-1">
+                                {successMessage}
+                            </p>
+                            <button
+                                onClick={() => setShowSuccessPopup(false)}
+                                className="text-slate-400 hover:text-slate-200 transition"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                <style>{`
+                    @keyframes slide-in {
+                        from {
+                            transform: translateX(100%);
+                            opacity: 0;
+                        }
+                        to {
+                            transform: translateX(0);
+                            opacity: 1;
+                        }
+                    }
+                    .animate-slide-in {
+                        animation: slide-in 0.3s ease-out;
+                    }
+                `}</style>
             </div>
-
-            {orders.length === 0 && (
-                <div className="text-center mx-10 py-12 bg-white border-2 border-gray-300">
-                    <p className="text-gray-500">No closed orders yet.</p>
-                </div>
-            )}
-
-            {orders.map((order) => (
-                <OrderListCard
-                    key={order.id}
-                    order={order}
-                    onClick={handleOrderClick}
-                />
-            ))}
-
-            {/* Confirmation Dialog For Refund */}
-            {showConfirmDialog && confirmAction && selectedOrder.status === "PAID" && (
-                <div className="fixed inset-0 flex items-center justify-center p-4 z-[60]" style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}>
-                    <div className="bg-white rounded-lg p-6 max-w-md w-full shadow-xl">
-                        <div className="flex items-center mb-4">
-                            <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center mr-4">
-                                <AlertCircle className="w-6 h-6 text-orange-600" />
-                            </div>
-                            <h3 className="text-xl font-semibold text-gray-900">
-                                {confirmAction.title}
-                            </h3>
-                        </div>
-                        
-                        <p className="text-gray-600 mb-6 ml-16">
-                            {confirmAction.message}
-                        </p>
-                        
-                        <div className="flex justify-end gap-3">
-                            <button
-                                onClick={() => {
-                                        setSelectedOrder(null);
-                                        setShowConfirmDialog(false)
-                                    }
-                                }
-                                className="px-5 py-2 border-2 border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition rounded"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={confirmAction.onConfirm}
-                                className={`px-5 py-2 font-medium text-white transition rounded ${
-                                    confirmAction.type === 'refund' 
-                                        ? 'bg-red-500 hover:bg-red-600' 
-                                        : 'bg-orange-500 hover:bg-orange-600'
-                                }`}
-                            >
-                                {actionLoading ? confirmAction.confirmingText : confirmAction.confirmText}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Dialog For Refunded/Cancelled Orders */}
-            {showNoRefundDialog && (selectedOrder.status === "REFUNDED" || selectedOrder.status === "CANCELLED") && (
-                <div className="fixed inset-0 flex items-center justify-center p-4 z-[60]" style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}>
-                    <div className="bg-white rounded-lg p-6 max-w-md w-full shadow-xl">
-                        <div className="flex items-center mb-4">
-                            <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center mr-4">
-                                <AlertCircle className="w-6 h-6 text-orange-600" />
-                            </div>
-                            <h3 className="text-xl font-semibold text-gray-900">
-                                Order {capitalizeFirst(selectedOrder.status)}
-                            </h3>
-                        </div>
-                        
-                        <p className="text-gray-600 mb-6 ml-16">
-                            Order with status {capitalizeFirst(selectedOrder.status)} cannot be refunded.
-                        </p>
-                        
-                        <div className="flex justify-end gap-3">
-                            <button
-                                onClick={() => {
-                                        setSelectedOrder(null);
-                                        setShowNoRefundDialog(false)
-                                    }
-                                }
-                                className="px-5 py-2 border-2 border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition rounded"
-                            >
-                                Ok
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Success Popup */}
-            {showSuccessPopup && (
-                <div className="fixed top-4 right-4 z-[70] animate-slide-in">
-                    <div className="bg-white rounded-lg shadow-lg border-2 border-green-500 p-4 flex items-center gap-3 min-w-[300px]">
-                        <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
-                            <CheckCircle className="w-6 h-6 text-green-600" />
-                        </div>
-                        <p className="text-gray-800 font-medium flex-1">
-                            {successMessage}
-                        </p>
-                        <button
-                            onClick={() => setShowSuccessPopup(false)}
-                            className="text-gray-400 hover:text-gray-600 transition"
-                        >
-                            <X className="w-5 h-5" />
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            <style>{`
-                @keyframes slide-in {
-                    from {
-                        transform: translateX(100%);
-                        opacity: 0;
-                    }
-                    to {
-                        transform: translateX(0);
-                        opacity: 1;
-                    }
-                }
-                .animate-slide-in {
-                    animation: slide-in 0.3s ease-out;
-                }
-            `}</style>
         </div>
     );
 }

@@ -63,7 +63,7 @@ export const getProductById = async (req, res) => {
             where: { id: productId },
             include: {
                 variationGroups: {
-                    include: { variations: true }
+                    include: { variations: { orderBy: { priceModifier: 'asc' } } }
                 }
             }
         });

@@ -5,6 +5,7 @@ import App from './App.jsx'
 import { Elements } from "@stripe/react-stripe-js"
 import { loadStripe } from "@stripe/stripe-js"
 
+// public stripe key
 const stripePromise = loadStripe("pk_test_51SeJbuENLmdp4rCOI7lTNKNS2SyiO33wmuXVyjLIBEsBi63cmggi0shJO9VtvGlW4VcHpieTHWm2QU3QfALGynVy00XAsqSrzM");
 
 
