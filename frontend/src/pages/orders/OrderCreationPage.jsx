@@ -671,12 +671,6 @@ function OrderCreationPage() {
         });
       }
 
-      const data = await res.json();
-      if (!res.ok) {
-        setPaymentMessage(data.error || "Failed to save order");
-        setIsProcessing(false);
-        return;
-      }
 
     const data = await res.json();
     if (!res.ok) {
