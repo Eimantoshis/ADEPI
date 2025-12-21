@@ -10,6 +10,11 @@ export async function fetchReservations() {
     return res.data.reservations;
 }
 
+export async function fetchUpcomingReservations() {
+    const res = await api.get("/reservations/upcoming");
+    return res.data.reservations;
+}
+
 export async function createReservation(data) {
     const res = await api.post("/reservations", data);
     return res.data.reservation;
@@ -25,4 +30,9 @@ export async function fetchReservationsByPeriod( fromDate, toDate) {
         `/reservations/by-period?fromDate=${fromDate}&toDate=${toDate}`
     );
     return res.data.reservations;
+}
+
+export async function deleteReservation(id) {
+    const res = await api.delete(`/reservations/${id}`);
+    return res.data;
 }
