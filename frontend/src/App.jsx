@@ -100,10 +100,6 @@ function App() {
           </>
         )}
 
-            
-          </>
-        )}              
-
         {/* OWNER ROUTES */}
         {user?.role === "BUSINESS_ADMIN" && (
           <>
