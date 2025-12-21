@@ -669,6 +669,7 @@ function OrderCreationPage() {
       setPaymentMessage(data.error || "Failed to save order");
       setIsProcessing(false);
       return;
+    }
       setOrderItems([]);
 
       setFinalOrderForReceipt({
@@ -684,7 +685,8 @@ function OrderCreationPage() {
 
       setOrderItems([]);
       setPendingPayment(null);
-    } catch (err) {
+    } 
+    catch (err) {
       console.error("Error confirming payment:", err);
     }
 
@@ -692,13 +694,7 @@ function OrderCreationPage() {
     setPendingPayment(null);
     setOrderItems([]);
     navigate("/orders");
-  } 
-  catch (err) {
-    console.error(err);
-    setPaymentMessage("An error occurred. Please try again.");
-    setIsProcessing(false);
-  }
-};
+  };
 
   if (productsLoading || orderLoading || placesLoading) {
     return (

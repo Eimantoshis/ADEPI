@@ -48,31 +48,41 @@ export function OrderPaymentModal({
 
   const handleConfirm = async () => {
     setIsSubmitting(true);
-
-    let cardElement = null;
+  
+    let paymentMethodId = null;
+  
     if (paymentType === "CARD") {
-      if (!stripe || !elements) return;
-      cardElement = elements.getElement(CardNumberElement);
+      if (!stripe || !elements) {
+        setIsSubmitting(false);
+        return;
+      }
+      
+      const cardElement = elements.getElement(CardNumberElement);
+      
+      const { error, paymentMethod } = await stripe.createPaymentMethod({
+        type: 'card',
+        card: cardElement,
+      });
+      
+      if (error) {
+        console.error(error.message);
+        alert(error.message);
+        setIsSubmitting(false);
+        return;
+      }
+      
+      paymentMethodId = paymentMethod.id;
     }
-    
-    const { error, paymentMethod } = await stripe.createPaymentMethod({
-      type: 'card',
-      card: cardElement,
-    });
-    
-    if (error) {
-      setError(error.message);
-      return;
-    }
-
+  
     onConfirm({
       paymentSum: paid,
       paymentType,
       tip: tipValue,
-      paymentMethodId: paymentMethod.id,
-      itemsTotal: total,
+      paymentMethodId,
     });
-};
+    
+    setIsSubmitting(false);
+  };
   const handlePaidAmountChange = (e) => {
     if (paymentType === "CASH") {
       setPaidAmount(e.target.value);
