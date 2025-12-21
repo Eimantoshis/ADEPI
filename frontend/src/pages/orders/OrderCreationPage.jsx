@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, X } from "lucide-react";
 import { OrderVariationModal } from "../../components/orders/OrderVariationModal";
 import { OrderPaymentModal } from "../../components/orders/OrderPaymentModal";
+import { ReceiptModal } from "../../components/orders/ReceiptModal";
 
 function OrderCreationPage() {
   const navigate = useNavigate();
@@ -42,6 +43,10 @@ function OrderCreationPage() {
 
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+
+  const [showReceipt, setShowReceipt] = useState(false);
+  const [finalOrderForReceipt, setFinalOrderForReceipt] = useState(null);
+  const [businessData, setBusinessData] = useState(null);
 
   const total = useMemo(
     () => orderItems.reduce((sum, item) => sum + item.totalPrice, 0),
@@ -109,6 +114,21 @@ function OrderCreationPage() {
     };
 
     fetchPlaces();
+  }, []);
+
+  useEffect(() => {
+    const fetchBusiness = async () => {
+      try {
+        const res = await fetch("/api/business", { credentials: "include" });
+        const data = await res.json();
+        if (res.ok && data.businesses?.length > 0) {
+          setBusinessData(data.businesses[0]);
+        }
+      } catch (e) {
+        console.error("Failed to fetch business data", e);
+      }
+    };
+    fetchBusiness();
   }, []);
 
   useEffect(() => {
@@ -215,6 +235,7 @@ function OrderCreationPage() {
               totalPrice: unitPrice * amount,
               isAltered: false,
               displayName,
+              taxRate: Number(i.product.tax?.value || 0),
             };
           }) || [];
 
@@ -232,13 +253,13 @@ function OrderCreationPage() {
 
   function getBestOrderDiscount(discounts) {
     const orderDiscounts = (discounts || []).filter(
-        (d) => d.individualItemDiscount === false
+      (d) => d.individualItemDiscount === false
     );
 
     if (!orderDiscounts.length) return null;
 
     return orderDiscounts.reduce((best, current) =>
-        current.amount > best.amount ? current : best
+      current.amount > best.amount ? current : best
     );
   }
 
@@ -246,12 +267,12 @@ function OrderCreationPage() {
     const list = discounts || [];
 
     const itemDiscount = list.find(
-        (d) =>
-            d.individualItemDiscount === true &&
-            (
-                d.products?.some((p) => p.id === productId) ||
-                d.productIds?.includes(productId)
-            )
+      (d) =>
+        d.individualItemDiscount === true &&
+        (
+          d.products?.some((p) => p.id === productId) ||
+          d.productIds?.includes(productId)
+        )
     );
 
     if (itemDiscount) return itemDiscount;
@@ -316,16 +337,17 @@ function OrderCreationPage() {
       totalPrice: unitPrice,
       isAltered: false,
       displayName: product.name,
+      taxRate: Number(product.tax?.value || 0),
     };
 
     setOrderItems((prev) => [...prev, newItem]);
   };
 
   const handleConfirmVariations = (
-      product,
-      selectedVariationIds,
-      selectedLabels,
-      addedPrice
+    product,
+    selectedVariationIds,
+    selectedLabels,
+    addedPrice
   ) => {
     const basePrice = Number(product.price ?? product.basePrice ?? 0);
     const extra = Number(addedPrice || 0);
@@ -341,9 +363,9 @@ function OrderCreationPage() {
 
     const newItem = {
       orderItemId:
-          typeof crypto !== "undefined" && crypto.randomUUID
-              ? crypto.randomUUID()
-              : `oi-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `oi-${Date.now()}-${Math.random().toString(16).slice(2)}`,
       orderId: editingOrderId || null,
       productId: product.id,
       productVariationIds: selectedVariationIds,
@@ -353,6 +375,7 @@ function OrderCreationPage() {
       totalPrice: unitPrice,
       isAltered: false,
       displayName,
+      taxRate: Number(product.tax?.value || 0),
     };
 
     setOrderItems((prev) => [...prev, newItem]);
@@ -366,10 +389,10 @@ function OrderCreationPage() {
   const handleCancelOrder = () => {
     setShowCancelModal(true);
   };
-  
+
   const handleConfirmCancel = async () => {
     setCancelling(true);
-    
+
     try {
       if (!isCreateMode) {
         const res = await fetch(`/api/orders/${editingOrderId}`, {
@@ -380,7 +403,7 @@ function OrderCreationPage() {
           credentials: "include",
           body: JSON.stringify({ status: "CANCELLED" }),
         });
-  
+
         const data = await res.json();
         if (!res.ok) {
           alert(data.error || "Failed to cancel order");
@@ -400,7 +423,7 @@ function OrderCreationPage() {
       navigate("/orders");
     }
   };
-  
+
   const handleCancelModalClose = () => {
     if (!cancelling) {
       setShowCancelModal(false);
@@ -520,10 +543,21 @@ function OrderCreationPage() {
         return;
       }
 
-      setShowConfirmPayment(false);
-      setPendingPayment(null);
       setOrderItems([]);
-      navigate("/orders");
+
+      setFinalOrderForReceipt({
+        tableName: currentPlaceName,
+        items: orderItems,
+        total: total,
+        tip: pendingPayment.tip,
+        paymentType: pendingPayment.paymentType,
+        serviceCharge: total * 0.10
+      });
+      setShowConfirmPayment(false);
+      setShowReceipt(true);
+
+      setOrderItems([]);
+      setPendingPayment(null);
     } catch (err) {
       console.error("Error confirming payment:", err);
     }
@@ -669,7 +703,7 @@ function OrderCreationPage() {
                   >
                     <X className="w-4 h-4" />
                   </button>
-                  
+
                   <div className="flex-1 min-w-0">
                     <div className="text-white text-sm break-words">
                       {item.displayName}
@@ -698,18 +732,17 @@ function OrderCreationPage() {
 
             {/* Actions */}
             <div className="px-6 py-4 flex gap-3 border-t border-white/10">
-            <button
-              className="flex-1 bg-red-500/80 hover:bg-red-600 text-white font-semibold py-3 rounded-lg transition"
-              onClick={handleCancelOrder}
-            >
-              Cancel
-            </button>
               <button
-                className={`flex-1 font-semibold py-3 rounded-lg transition ${
-                  orderItems.length && selectedPlaceId
-                    ? "bg-green-600 hover:bg-green-700 text-white"
-                    : "bg-green-500/30 text-slate-400 cursor-not-allowed"
-                }`}
+                className="flex-1 bg-red-500/80 hover:bg-red-600 text-white font-semibold py-3 rounded-lg transition"
+                onClick={handleCancelOrder}
+              >
+                Cancel
+              </button>
+              <button
+                className={`flex-1 font-semibold py-3 rounded-lg transition ${orderItems.length && selectedPlaceId
+                  ? "bg-green-600 hover:bg-green-700 text-white"
+                  : "bg-green-500/30 text-slate-400 cursor-not-allowed"
+                  }`}
                 onClick={handleOpenPayment}
                 disabled={!orderItems.length || !selectedPlaceId}
               >
@@ -746,7 +779,7 @@ function OrderCreationPage() {
             <h3 className="text-xl font-semibold text-white mb-4">
               Confirm Payment
             </h3>
-            
+
             <div className="bg-white/10 rounded-lg p-4 mb-6 space-y-2">
               <div className="flex justify-between text-slate-300">
                 <span>Table:</span>
@@ -775,7 +808,7 @@ function OrderCreationPage() {
             <p className="text-slate-200 mb-6">
               Are you sure you want to confirm this payment?
             </p>
-            
+
             <div className="flex gap-3">
               <button
                 onClick={() => {
@@ -803,17 +836,17 @@ function OrderCreationPage() {
           <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30 p-6 animate-in fade-in-0 zoom-in-95">
             <div className="mb-6">
               <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-red-500/20 flex items-center justify-center">
-                <svg 
-                  className="w-6 h-6 text-red-400" 
-                  fill="none" 
-                  viewBox="0 0 24 24" 
+                <svg
+                  className="w-6 h-6 text-red-400"
+                  fill="none"
+                  viewBox="0 0 24 24"
                   stroke="currentColor"
                 >
-                  <path 
-                    strokeLinecap="round" 
-                    strokeLinejoin="round" 
-                    strokeWidth={2} 
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.302 16.5c-.77.833.192 2.5 1.732 2.5z" 
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.302 16.5c-.77.833.192 2.5 1.732 2.5z"
                   />
                 </svg>
               </div>
@@ -821,11 +854,11 @@ function OrderCreationPage() {
                 Cancel Order
               </h3>
               <p className="text-slate-300 text-center">
-                Are you sure you want to cancel this order? 
+                Are you sure you want to cancel this order?
                 {isCreateMode ? " This will discard all items." : " This action cannot be undone."}
               </p>
             </div>
-            
+
             <div className="space-y-4">
               {!isCreateMode && orderItems.length > 0 && (
                 <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4">
@@ -842,7 +875,7 @@ function OrderCreationPage() {
                   </div>
                 </div>
               )}
-              
+
               <div className="flex gap-3">
                 <button
                   onClick={handleCancelModalClose}
@@ -872,6 +905,17 @@ function OrderCreationPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {showReceipt && finalOrderForReceipt && (
+        <ReceiptModal
+          order={finalOrderForReceipt}
+          business={businessData}
+          onCancel={() => {
+            setShowReceipt(false);
+            navigate("/orders");
+          }}
+        />
       )}
     </div>
   );
