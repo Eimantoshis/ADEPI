@@ -101,7 +101,7 @@ function ClosedOrdersPage({ user }) {
         if (selectedOrder && user?.role === "BUSINESS_ADMIN") {
             setShowNoRefundBusinessAdminDialog(true);
         }
-        else if(selectedOrder && selectedOrder.status === "PAID") {
+        else if (selectedOrder && selectedOrder.status === "PAID") {
             setConfirmAction({
                 type: 'refund',
                 title: 'Refund Order',
@@ -317,7 +317,8 @@ function ClosedOrdersPage({ user }) {
                                                             items: order.items,
                                                             total: order.total,
                                                             tip: order.payments?.[0]?.tip || 0,
-                                                            paymentType: order.payments?.[0]?.paymentType || 'CASH'
+                                                            paymentType: order.payments?.[0]?.paymentType || 'CASH',
+                                                            createdAt: order.createdAt
                                                         });
                                                         setShowReceipt(true);
                                                     }}
@@ -414,11 +415,11 @@ function ClosedOrdersPage({ user }) {
                                     Order {capitalizeFirst(selectedOrder.status)}
                                 </h3>
                             </div>
-                            
+
                             <p className="text-slate-200 mb-6 ml-16">
                                 Orders cannot be refunded or manipulated by the business owner.
                             </p>
-                            
+
                             <div className="flex justify-end">
                                 <button
                                     onClick={() => {

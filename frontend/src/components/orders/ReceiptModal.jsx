@@ -9,6 +9,7 @@ export function ReceiptModal({ order, business, onCancel }) {
         items = [],
         tip = 0,
         paymentType,
+        createdAt
     } = order;
 
     // Calculate Subtotal from items
@@ -53,7 +54,7 @@ export function ReceiptModal({ order, business, onCancel }) {
                     <p className="text-slate-500 text-sm mt-1">{business?.address || 'Business Address'}</p>
                     <p className="text-slate-500 text-sm">{business?.phoneNumber || 'Phone Number'}</p>
                     <div className="mt-4 flex justify-between text-[10px] uppercase tracking-widest text-slate-400 font-bold">
-                        <span>{formatDate(new Date())}</span>
+                        <span>{formatDate(createdAt || new Date())}</span>
                         <span>{tableName}</span>
                     </div>
                 </div>
