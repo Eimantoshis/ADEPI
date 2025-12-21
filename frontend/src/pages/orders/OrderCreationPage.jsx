@@ -51,6 +51,12 @@ function OrderCreationPage() {
   const [finalOrderForReceipt, setFinalOrderForReceipt] = useState(null);
   const [businessData, setBusinessData] = useState(null);
 
+  const [paymentState, setPaymentState] = useState({
+    paidAmount: undefined,
+    tip: undefined,
+    paymentType: undefined,
+  });
+
   const total = useMemo(
     () => orderItems.reduce((sum, item) => sum + item.totalPrice, 0),
     [orderItems]
@@ -592,9 +598,9 @@ function OrderCreationPage() {
       alert("No place selected.");
       return;
     }
-
+  
     const itemsPayload = buildItemsPayload();
-
+  
     const payload = {
       items: itemsPayload,
       status: "PAID",
@@ -605,7 +611,7 @@ function OrderCreationPage() {
         total,
       },
     };
-
+  
     try {
       let res;
       if (isCreateMode) {
@@ -623,16 +629,16 @@ function OrderCreationPage() {
           body: JSON.stringify(payload),
         });
       }
-
+  
       const data = await res.json();
-
+  
       if (!res.ok) {
         alert(data.error || "Failed to save order");
         return;
       }
-
+  
       setOrderItems([]);
-
+  
       setFinalOrderForReceipt({
         tableName: currentPlaceName,
         items: orderItems,
@@ -643,9 +649,15 @@ function OrderCreationPage() {
       });
       setShowConfirmPayment(false);
       setShowReceipt(true);
-
+  
       setOrderItems([]);
       setPendingPayment(null);
+      
+      setPaymentState({
+        paidAmount: undefined,
+        tip: undefined,
+        paymentType: undefined,
+      });
     } catch (err) {
       console.error("Error confirming payment:", err);
     }
@@ -778,7 +790,7 @@ function OrderCreationPage() {
             </div>
 
             {/* Items List */}
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-slate-700/30 [&::-webkit-scrollbar-thumb]:bg-slate-500/50 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-corner]:bg-transparent">
               {orderItems.map((item) => (
                 <div
                   key={item.orderItemId}
@@ -865,6 +877,10 @@ function OrderCreationPage() {
           items={orderItems}
           total={total}
           discounts={discounts}
+          initialPaidAmount={paymentState.paidAmount}
+          initialTip={paymentState.tip}
+          initialPaymentType={paymentState.paymentType}
+          onStateChange={setPaymentState}
           onCancel={() => setShowPaymentModal(false)}
           onConfirm={handlePaymentConfirmed}
         />
