@@ -196,6 +196,7 @@ function ClosedOrdersPage({ user }) {
                 createdAt: o.dateTime,
                 payments: o.payments,
                 user: o.user,
+                employee: o.employee,
                 status: o.status,
                 items: o.items?.map(i => ({
                     displayName: i.product.name,
@@ -342,13 +343,16 @@ function ClosedOrdersPage({ user }) {
                                                 <button
                                                     onClick={(e) => {
                                                         e.stopPropagation();
+                                                        const employeeArgument = businessSector === "BEAUTY" ? {employeeName: (order.employee.name + " " + order.employee.surname)} : {};
                                                         setOrderForReceipt({
                                                             tableName: order.tableName,
                                                             items: order.items,
                                                             total: order.total,
                                                             tip: order.payments?.[0]?.tip || 0,
                                                             paymentType: order.payments?.[0]?.paymentType || 'CASH',
-                                                            createdAt: order.createdAt
+                                                            createdAt: order.createdAt,
+                                                            businessSector: businessSector,
+                                                            ...employeeArgument
                                                         });
                                                         setShowReceipt(true);
                                                     }}

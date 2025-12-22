@@ -81,7 +81,7 @@ function OrderCreationPage({ user }) {
     const found = employees.find((emp) => emp.id === selectedEmployeeId);
     if (found) return (found.name + " " + found.surname);
     return "Employee";
-  }, [selectedEmployeeId]);
+  }, [selectedEmployeeId, employees]);
 
   const buildItemsPayload = (itemsSource = orderItems) =>
     itemsSource.map((i) => ({

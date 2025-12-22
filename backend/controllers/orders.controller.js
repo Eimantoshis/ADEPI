@@ -139,6 +139,7 @@ export const getClosedOrders = async (req, res) => {
         place: true,
         payments: true,
         user: true,
+        employee: true,
         items: {
           include: {
             product: {
@@ -414,8 +415,14 @@ export const createOrder = async (req, res) => {
       select: { sector: true }
     })
 
-    let placeData = {};
-    let userConnect = {}
+    let userConnect = {
+      user: {
+          connect: { id: userId },
+        },
+        business: {
+          connect: { id: businessId },
+        },
+    }
 
     if (businessSector.sector === "CATERING") {
       let assignedPlaceId = placeId;
@@ -432,15 +439,22 @@ export const createOrder = async (req, res) => {
           placeId: assignedPlaceId
         });
       }
-      placeData = { placeId: assignedPlaceId };
+      // placeData = { placeId: assignedPlaceId };
+      userConnect = {
+        ...userConnect,
+        place: {
+          connect: { id: placeId }
+        }
+      }
     } else {
       userConnect = {
-        user: {
-          connect: { id: userId },
-        },
-        business: {
-          connect: { id: businessId },
-        },
+        // user: {
+        //   connect: { id: userId },
+        // },
+        // business: {
+        //   connect: { id: businessId },
+        // },
+        ...userConnect,
         employee: {
           connect: { id: employeeId },
         },
@@ -458,7 +472,6 @@ export const createOrder = async (req, res) => {
     const order = await prisma.order.create({
       data: {
         ...userConnect,
-        ...placeData,
         status: effectiveStatus,
         dateTime: new Date(),
         price: total,
