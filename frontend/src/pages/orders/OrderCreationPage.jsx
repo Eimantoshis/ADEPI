@@ -671,13 +671,13 @@ function OrderCreationPage() {
         });
       }
 
-      const data = await res.json();
-      if (!res.ok) {
-        setPaymentMessage(data.error || "Failed to save order");
-        setIsProcessing(false);
-        return;
-      }
 
+    const data = await res.json();
+    if (!res.ok) {
+      setPaymentMessage(data.error || "Failed to save order");
+      setIsProcessing(false);
+      return;
+    }
       setOrderItems([]);
 
       setFinalOrderForReceipt({
@@ -693,18 +693,18 @@ function OrderCreationPage() {
 
       setOrderItems([]);
       setPendingPayment(null);
-
-      setPaymentState({
-        paidAmount: undefined,
-        tip: undefined,
-        paymentType: undefined,
-      });
-    } catch (err) {
+    } 
+    catch (err) {
       console.error("Error confirming payment:", err);
       setPaymentMessage("An error occurred. Please try again.");
     } finally {
       setIsProcessing(false);
     }
+
+    setShowConfirmPayment(false);
+    setPendingPayment(null);
+    setOrderItems([]);
+    navigate("/orders");
   };
 
   if (productsLoading || orderLoading || placesLoading) {

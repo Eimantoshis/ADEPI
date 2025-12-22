@@ -50,6 +50,89 @@ export const getProducts = async (req, res) => {
     }
 };
 
+export const getProductsByBusiness = async (req, res) => {
+    try {
+        const { businessId } = req.params;
+
+        if (!req.user) {
+            logWarn('Unauthorized getProductsByBusiness attempt', { 
+                ip: req.ip,
+                businessId 
+            });
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        if (!businessId) {
+            logWarn('getProductsByBusiness failed - missing businessId', {
+                userId: req.user.id,
+                email: req.user.email
+            });
+            return res.status(400).json({ error: "Business ID is required" });
+        }
+
+        // Verify user has access to this business
+        const business = await prisma.business.findFirst({
+            where: {
+                id: businessId,
+                OR: [
+                    { users: { some: { id: req.user.id } } }, // User is part of the business
+                    { owner: req.user.id } // User owns the business
+                ]
+            }
+        });
+
+        if (!business && req.user.role !== 'SUPER_ADMIN') {
+            logWarn('getProductsByBusiness failed - no access to business', {
+                userId: req.user.id,
+                email: req.user.email,
+                businessId
+            });
+            return res.status(403).json({ error: "Access denied to this business" });
+        }
+
+        const products = await prisma.product.findMany({
+            where: {
+                businessId,
+                status: { not: "REMOVED" }
+            },
+            include: {
+                tax: true,
+                variationGroups: {
+                    include: { variations: true }
+                }
+            },
+            orderBy: {
+                name: 'asc'
+            }
+        });
+
+        const productsWithTax = products.map((p) => {
+            const base = Number(p.price);
+            const taxPct = Number(p.tax.value);
+            return {
+                ...p,
+                priceWithTax: base * (1 + taxPct / 100),
+            };
+        });
+
+        logInfo('Products by business fetched successfully', { 
+            userId: req.user.id,
+            email: req.user.email,
+            businessId,
+            productCount: productsWithTax.length 
+        });
+
+        res.status(200).json({ products: productsWithTax });
+    } catch (error) {
+        logError('Error in getProductsByBusiness controller', error, { 
+            userId: req.user?.id,
+            email: req.user?.email,
+            businessId: req.params?.businessId
+        });
+        res.status(500).json({ error: "Internal server error" });
+    }
+};
+
 export const getProductById = async (req, res) => {
     try {
         const { productId } = req.params;
