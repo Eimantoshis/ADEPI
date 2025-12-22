@@ -305,7 +305,7 @@ const DiscountCreationPage = ({ user }) => {
 
           {/* Discount Value */}
           <div>
-            <label className="block text-slate-300 text-sm font-medium mb-2">Discount Amount</label>
+            <label className="block text-slate-300 text-sm font-medium mb-2">Discount Amount <span className="text-red-400">*</span></label>
             <div className="flex gap-3">
               <input
                 type="text"
