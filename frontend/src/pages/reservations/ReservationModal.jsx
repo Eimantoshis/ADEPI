@@ -185,6 +185,8 @@ export default function ReservationModal({ reservation, close, refreshKey, user 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [toast, setToast] = useState(null);
 
+    const [businessSector, setBusinessSector] = useState(null);
+
     const [form, setForm] = useState({
         date: reservation?.startTime
             ? reservation.startTime.substring(0, 10)
@@ -207,6 +209,32 @@ export default function ReservationModal({ reservation, close, refreshKey, user 
     const showToast = (message, type = 'error') => {
         setToast({ message, type });
     };
+
+    useEffect(() => {
+        const checkBusinessSector = async () => {
+            try {
+                const res = await fetch('/api/business/sector', {
+                    credentials: 'include'
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    setBusinessSector(data.sector);
+                } else {
+                    setBusinessSector(null);
+                }
+            } catch (error) {
+                console.error('Business sector check failed:', error);
+                setBusinessSector(null);
+            } finally {
+                // setLoading(false);
+            }
+        }
+
+        if (user && user.role !== "SUPER_ADMIN") {
+            checkBusinessSector();
+        }
+    }, [user]);
 
     useEffect(() => {
         async function loadPlaces() {
@@ -395,6 +423,7 @@ export default function ReservationModal({ reservation, close, refreshKey, user 
                             />
                         </label>
 
+                        {businessSector === "CATERING" && (
                         <label className="flex flex-col text-sm font-semibold text-slate-200 col-span-2">
                             Select table(s)
                             <div className="max-h-40 overflow-y-auto mt-2 pr-2 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-700/30 [&::-webkit-scrollbar-thumb]:bg-slate-500/50 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb:hover]:bg-slate-500/70">
@@ -436,9 +465,10 @@ export default function ReservationModal({ reservation, close, refreshKey, user 
                                 </p>
                             )}
                         </label>
+                        )}
 
                         <label className="flex flex-col text-sm font-semibold text-slate-200 col-span-2">
-                            Select products
+                            Select {businessSector === "CATERING" ? "products" : "services"}
                             <div className="max-h-40 overflow-y-auto mt-2 pr-2 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-700/30 [&::-webkit-scrollbar-thumb]:bg-slate-500/50 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb:hover]:bg-slate-500/70">
                                 <div className="flex flex-wrap gap-2">
                                     {products.map(product => {
