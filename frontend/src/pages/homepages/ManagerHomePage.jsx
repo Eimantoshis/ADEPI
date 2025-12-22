@@ -11,7 +11,7 @@ import productsImage from '../../images/products.png'
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-function ManagerHomePage({ user, setUser }) {
+function ManagerHomePage({ user, setUser, businessSector }) {
     const [showLogout, setShowLogout] = useState(false)
     const logoutDropdownRef = useRef(null)
     const userProfileButtonRef = useRef(null)
@@ -301,10 +301,10 @@ function ManagerHomePage({ user, setUser }) {
                                     />
                                 </div>
                                 <h2 className="text-xl font-semibold text-white">
-                                    Products
+                                    { businessSector === "CATERING" ? "Products" : "Services" }
                                 </h2>
                                 <p className="text-slate-300 mt-2 text-sm">
-                                    Manage menu items and inventory
+                                    { businessSector === "CATERING" ? "Manage menu items and inventory" : "Manage available services" }
                                 </p>
                             </div>
                         </button>

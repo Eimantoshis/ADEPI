@@ -7,7 +7,7 @@ import { useStripe } from "@stripe/react-stripe-js";
 import { ReceiptModal } from "../../components/orders/ReceiptModal";
 import { SplitBillModal } from "../../components/orders/SplitBillModal";
 
-function OrderCreationPage() {
+function OrderCreationPage({ user }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { id: routeOrderId } = useParams();
@@ -55,6 +55,11 @@ function OrderCreationPage() {
   const [finalOrderForReceipt, setFinalOrderForReceipt] = useState(null);
   const [businessData, setBusinessData] = useState(null);
 
+  const [businessSector, setBusinessSector] = useState(null);
+
+  const [employees, setEmployees] = useState([]);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState(null);
+
   const [paymentState, setPaymentState] = useState({
     paidAmount: undefined,
     tip: undefined,
@@ -72,6 +77,12 @@ function OrderCreationPage() {
     return tableName || "Table";
   }, [places, selectedPlaceId, tableName]);
 
+  const currentEmployeeName = useMemo(() => {
+    const found = employees.find((emp) => emp.id === selectedEmployeeId);
+    if (found) return (found.name + " " + found.surname);
+    return "Employee";
+  }, [selectedEmployeeId, employees]);
+
   const buildItemsPayload = (itemsSource = orderItems) =>
     itemsSource.map((i) => ({
       productId: i.productId,
@@ -80,6 +91,32 @@ function OrderCreationPage() {
       price: i.unitPrice,
       discountId: i.discountId || null,
     }));
+
+  useEffect(() => {
+    const checkBusinessSector = async () => {
+      try {
+        const res = await fetch('/api/business/sector', {
+          credentials: 'include'
+        });
+        
+        if (res.ok) {
+          const data = await res.json();
+          setBusinessSector(data.sector);
+        } else {
+          setBusinessSector(null);
+        }
+      } catch (error) {
+        console.error('Business sector check failed:', error);
+        setBusinessSector(null);
+      } finally {
+        // setLoading(false);
+      }
+    }
+
+    if (user && user.role !== "SUPER_ADMIN") {
+      checkBusinessSector();
+    }
+  }, [user]);
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -126,8 +163,12 @@ function OrderCreationPage() {
       }
     };
 
-    fetchPlaces();
-  }, []);
+    if (businessSector && businessSector === "CATERING") {
+      fetchPlaces();
+    } else if (businessSector) {
+      setPlacesLoading(false);
+    }
+  }, [businessSector]);
 
   useEffect(() => {
     const fetchBusiness = async () => {
@@ -201,8 +242,8 @@ function OrderCreationPage() {
       }
     };
 
-    fetchNextFree();
-  }, [isCreateMode, places]);
+    if (businessSector && businessSector === "CATERING") fetchNextFree();
+  }, [isCreateMode, places, businessSector]);
 
   useEffect(() => {
     if (!editingOrderId) return;
@@ -225,6 +266,9 @@ function OrderCreationPage() {
         }
         if (order.place?.placeName) {
           setTableName(order.place.placeName);
+        }
+        if (order.employeeId) {
+          setSelectedEmployeeId(order.employeeId);
         }
 
         const mappedItems =
@@ -263,6 +307,32 @@ function OrderCreationPage() {
 
     fetchOrder();
   }, [editingOrderId]);
+
+  const fetchEmployees = async () => {
+    try {
+      const res = await fetch(`/api/business/${user.employerBusiness.id}/users`, {
+          credentials: 'include'
+      });
+      
+      if (!res.ok) {
+          throw new Error("Failed to fetch business's employees");
+      }
+      
+      const data = await res.json();
+      setEmployees(data.users || []);
+    } catch (error) {
+      console.error("Error fetching business's employees:", error);
+      showValidationPopup(
+          "Failed to Load Business's employees",
+          "Could not load business's employees. Please refresh the page and try again.",
+          "error"
+      );
+    }
+  };
+
+  useEffect(() => {
+    if (businessSector && businessSector === "BEAUTY") fetchEmployees();
+  }, [businessSector]);
 
   function getBestOrderDiscount(discounts) {
     const orderDiscounts = (discounts || []).filter(
@@ -453,7 +523,7 @@ function OrderCreationPage() {
     };
 
     // If no items or no place selected, just go back without saving
-    if (!orderItems.length || !selectedPlaceId) {
+    if (!orderItems.length || (businessSector === "CATERING" ? !selectedPlaceId : !selectedEmployeeId)) {
       goBack();
       return;
     }
@@ -464,6 +534,7 @@ function OrderCreationPage() {
       items: itemsPayload,
       status: "IN_PROGRESS",
       placeId: selectedPlaceId,
+      employeeId: selectedEmployeeId,
     };
 
     try {
@@ -523,6 +594,7 @@ function OrderCreationPage() {
         items: buildItemsPayload(items),
         status: "IN_PROGRESS",
         placeId: selectedPlaceId,
+        employeeId: selectedEmployeeId,
       };
       const res = await fetch("/api/orders", {
         method: "POST",
@@ -542,6 +614,7 @@ function OrderCreationPage() {
         items: buildItemsPayload(items),
         status: "IN_PROGRESS",
         placeId: selectedPlaceId,
+        employeeId: selectedEmployeeId,
       };
       const res = await fetch(`/api/orders/${orderId}`, {
         method: "PUT",
@@ -584,8 +657,12 @@ function OrderCreationPage() {
 
   const handleOpenPayment = () => {
     if (!orderItems.length) return;
-    if (!selectedPlaceId) {
+    if (businessSector === "CATERING" && !selectedPlaceId) {
       alert("No place selected.");
+      return;
+    }
+    if (businessSector === "BEAUTY" && !selectedEmployeeId) {
+      alert("No employee selected.");
       return;
     }
     setShowPaymentModal(true);
@@ -598,8 +675,12 @@ function OrderCreationPage() {
   };
 
   const confirmPaymentAction = async () => {
-    if (!selectedPlaceId) {
+    if (businessSector === "CATERING" && !selectedPlaceId) {
       alert("No place selected.");
+      return;
+    }
+    if (businessSector === "BEAUTY" && !selectedEmployeeId) {
+      alert("No employee selected.");
       return;
     }
 
@@ -646,6 +727,7 @@ function OrderCreationPage() {
         items: itemsPayload,
         status: "PAID",
         placeId: selectedPlaceId,
+        employeeId: selectedEmployeeId,
         payment: {
           paymentType: pendingPayment.paymentType,
           tip: pendingPayment.tip,
@@ -686,7 +768,9 @@ function OrderCreationPage() {
         total: total,
         tip: pendingPayment.tip,
         paymentType: pendingPayment.paymentType,
-        serviceCharge: total * 0.10
+        serviceCharge: total * 0.10,
+        businessSector: businessSector,
+        employeeName: currentEmployeeName
       });
       setShowConfirmPayment(false);
       setShowReceipt(true);
@@ -700,11 +784,6 @@ function OrderCreationPage() {
     } finally {
       setIsProcessing(false);
     }
-
-    setShowConfirmPayment(false);
-    setPendingPayment(null);
-    setOrderItems([]);
-    navigate("/orders");
   };
 
   if (productsLoading || orderLoading || placesLoading) {
@@ -792,15 +871,15 @@ function OrderCreationPage() {
             {/* Header */}
             <div className="px-6 py-4 bg-white/10 border-b border-white/10">
               <h2 className="font-bold text-xl text-white">
-                {currentPlaceName}
-                {isCreateMode && <span className="text-slate-300 text-sm ml-2">(New order)</span>}
+                {businessSector === "CATERING" ? currentPlaceName : "Visit"}
+                {isCreateMode && businessSector === "CATERING" && <span className="text-slate-300 text-sm ml-2">(New order)</span>}
               </h2>
             </div>
 
             {/* Place Selector */}
             <div className="px-6 py-4 border-b border-white/10">
               <label className="block text-sm font-medium text-slate-300 mb-2">
-                Place / Table:
+                { businessSector === "CATERING" ? "Place / Table:" : "Employee:"}
                 {!isCreateMode && (
                   <span className="ml-1 text-xs text-slate-400">
                     (cannot change)
@@ -809,18 +888,22 @@ function OrderCreationPage() {
               </label>
               <select
                 className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 disabled:opacity-50"
-                value={selectedPlaceId || ""}
-                onChange={(e) =>
+                value={businessSector === "CATERING" ? (selectedPlaceId || "") : (selectedEmployeeId || "")}
+                onChange={(e) => businessSector === "CATERING" ?
                   setSelectedPlaceId(
+                    e.target.value === "" ? null : e.target.value
+                  )
+                  :
+                  setSelectedEmployeeId(
                     e.target.value === "" ? null : e.target.value
                   )
                 }
                 disabled={!isCreateMode}
               >
                 <option value="" disabled>
-                  Select place...
+                  { businessSector === "CATERING" ? "Select place..." : "Select employee..."}
                 </option>
-                {places.map((p) => (
+                {businessSector === "CATERING" ? places.map((p) => (
                   <option
                     key={p.id}
                     value={p.id}
@@ -828,6 +911,17 @@ function OrderCreationPage() {
                   >
                     {p.placeName}
                     {isCreateMode && p.isOccupied ? " (in use)" : ` (${p.type})`}
+                  </option>
+                )) : employees.map((employee) => (
+                  <option
+                    key={employee.id}
+                    value={employee.id}
+                    disabled={
+                      orderItems.length > 0 && !orderItems.every((item) => employee.products.some((product) => product.id === item?.productId))
+                    }
+                  >
+                    {employee.name} {employee.surname}
+                    {orderItems.length > 0 && !orderItems.every((item) => employee.products.some((product) => product.id === item?.productId)) ? " (does not provide)" : ``}
                   </option>
                 ))}
               </select>
@@ -893,12 +987,12 @@ function OrderCreationPage() {
                 Split Bill
               </button>
               <button
-                className={`flex-1 font-semibold py-3 rounded-lg transition ${orderItems.length && selectedPlaceId
+                className={`flex-1 font-semibold py-3 rounded-lg transition ${orderItems.length && (businessSector === "CATERING" ? selectedPlaceId : selectedEmployeeId)
                   ? "bg-green-600 hover:bg-green-700 text-white"
                   : "bg-green-500/30 text-slate-400 cursor-not-allowed"
                   }`}
                 onClick={handleOpenPayment}
-                disabled={!orderItems.length || !selectedPlaceId}
+                disabled={!orderItems.length || (businessSector === "CATERING" ? !selectedPlaceId : !selectedEmployeeId)}
               >
                 Pay
               </button>
@@ -917,6 +1011,7 @@ function OrderCreationPage() {
 
       {showPaymentModal && (
         <OrderPaymentModal
+          businessSector={businessSector}
           tableName={currentPlaceName}
           items={orderItems}
           total={total}
@@ -940,8 +1035,8 @@ function OrderCreationPage() {
 
             <div className="bg-white/10 rounded-lg p-4 mb-6 space-y-2">
               <div className="flex justify-between text-slate-300">
-                <span>Table:</span>
-                <span className="text-white font-medium">{currentPlaceName}</span>
+                <span>{businessSector === "CATERING" ? "Table:" : "Employee:"}</span>
+                <span className="text-white font-medium">{businessSector === "CATERING" ? currentPlaceName : currentEmployeeName}</span>
               </div>
               <div className="flex justify-between text-slate-300">
                 <span>Total:</span>

@@ -93,6 +93,8 @@ function ClosedOrdersPage({ user }) {
     const [orderForReceipt, setOrderForReceipt] = useState(null);
     const [businessData, setBusinessData] = useState(null);
 
+    const[businessSector, setBusinessSector] = useState(null);
+
     const handleOrderClick = (orderId) => {
         setSelectedOrder(orders.find(order => order.id === orderId));
     };
@@ -194,6 +196,7 @@ function ClosedOrdersPage({ user }) {
                 createdAt: o.dateTime,
                 payments: o.payments,
                 user: o.user,
+                employee: o.employee,
                 status: o.status,
                 items: o.items?.map(i => ({
                     displayName: i.product.name,
@@ -214,8 +217,36 @@ function ClosedOrdersPage({ user }) {
     };
 
     useEffect(() => {
-        fetchOrders();
-    }, []);
+        if(businessSector) {
+            fetchOrders();
+        }
+    }, [businessSector]);
+
+    useEffect(() => {
+        const checkBusinessSector = async () => {
+        try {
+            const res = await fetch('/api/business/sector', {
+                credentials: 'include'
+            });
+            
+            if (res.ok) {
+                const data = await res.json();
+                setBusinessSector(data.sector);          
+            } else {
+                setBusinessSector(null);
+            }
+        } catch (error) {
+            console.error('Business sector check failed:', error);
+            setBusinessSector(null);
+        } finally {
+            // setLoading(false);
+        }
+        }
+
+        if (user && user.role !== "SUPER_ADMIN") {
+            checkBusinessSector();
+        }
+    }, [user]);
 
     const showSuccess = (message) => {
         setSuccessMessage(message);
@@ -275,7 +306,7 @@ function ClosedOrdersPage({ user }) {
                                     <div className="flex justify-between items-start">
                                         <div>
                                             <h3 className="text-xl font-semibold text-white mb-1">
-                                                {order.tableName}
+                                                {businessSector === "CATERING" ? order.tableName : order.items[0].displayName}{order.items.length > 1 ? " ..." : ""}
                                             </h3>
                                             {order.user && (
                                                 <p className="text-sm text-slate-300 mb-1">
@@ -312,13 +343,16 @@ function ClosedOrdersPage({ user }) {
                                                 <button
                                                     onClick={(e) => {
                                                         e.stopPropagation();
+                                                        const employeeArgument = businessSector === "BEAUTY" ? {employeeName: (order.employee.name + " " + order.employee.surname)} : {};
                                                         setOrderForReceipt({
                                                             tableName: order.tableName,
                                                             items: order.items,
                                                             total: order.total,
                                                             tip: order.payments?.[0]?.tip || 0,
                                                             paymentType: order.payments?.[0]?.paymentType || 'CASH',
-                                                            createdAt: order.createdAt
+                                                            createdAt: order.createdAt,
+                                                            businessSector: businessSector,
+                                                            ...employeeArgument
                                                         });
                                                         setShowReceipt(true);
                                                     }}

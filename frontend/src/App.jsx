@@ -12,6 +12,10 @@ import ProductsMainPage from './pages/products/ProductsMainPage.jsx';
 import ProductCreationPage from './pages/products/ProductCreationPage.jsx';
 import ProductEditPage from './pages/products/ProductEditPage.jsx';
 
+import ServiceMainPage from './pages/services/ServiceMainPage.jsx';
+import ServiceCreationPage from './pages/services/ServiceCreationPage.jsx';
+import ServiceEditPage from './pages/services/ServiceEditPage.jsx';
+
 // Order pages
 import OrderMainPage from './pages/orders/Orders.jsx';
 import OrderCreationPage from './pages/orders/OrderCreationPage.jsx';
@@ -29,6 +33,8 @@ function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedBusiness, setSelectedBusiness] = useState(null);
+
+  const [businessSector, setBusinessSector] = useState(null);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -54,6 +60,32 @@ function App() {
     checkAuth();
   }, []);
 
+  useEffect(() => {
+    const checkBusinessSector = async () => {
+      try {
+        const res = await fetch('/api/business/sector', {
+          credentials: 'include'
+        });
+        
+        if (res.ok) {
+          const data = await res.json();
+          setBusinessSector(data.sector);
+        } else {
+          setBusinessSector(null);
+        }
+      } catch (error) {
+        console.error('Business sector check failed:', error);
+        setBusinessSector(null);
+      } finally {
+        // setLoading(false);
+      }
+    }
+
+    if (user && user.role !== "SUPER_ADMIN") {
+      checkBusinessSector();
+    }
+  }, [user]);
+
   if (loading) {
     return <div className="flex items-center justify-center h-screen text-2xl font-semibold">Loading...</div>;
   }
@@ -71,10 +103,10 @@ function App() {
         {user?.role === "WORKER" && (
           <>
             <Route path="/" element={<StaffHomePage user={user} setUser={setUser} />} />
-            <Route path="/orders" element={<OrderMainPage />} />
-            <Route path="/orders/create" element={<OrderCreationPage />} />
-            <Route path="/orders/:id" element={<OrderCreationPage />} />
-            <Route path="/orders/closed" element={<ClosedOrdersPage />} />
+            <Route path="/orders" element={<OrderMainPage user={user} />} />
+            <Route path="/orders/create" element={<OrderCreationPage user={user} />} />
+            <Route path="/orders/:id" element={<OrderCreationPage user={user} />} />
+            <Route path="/orders/closed" element={<ClosedOrdersPage user={user} />} />
 
             <Route path="/reservations" element={<ReservationsPage user={user}/>} />
           </>
@@ -83,22 +115,23 @@ function App() {
         {/* MANAGER ROUTES */}
         {user?.role === "MANAGER" && (
           <>
-            <Route path="/" element={<ManagerHomePage user={user} setUser={setUser} />} />
+            <Route path="/" element={<ManagerHomePage user={user} setUser={setUser} businessSector={businessSector} />} />
 
-            <Route path="/products" element={<ProductsMainPage user={user} />} />
-            <Route path="/products/add" element={<ProductCreationPage user={user} />} />
-            <Route path="/products/:id" element={<ProductEditPage />} />
+            <Route path="/products" element={businessSector === "CATERING" ? <ProductsMainPage user={user} /> : <ServiceMainPage user={user} />} />
+            <Route path="/products/add" element={businessSector === "CATERING" ? <ProductCreationPage user={user} /> : <ServiceCreationPage user={user} />} />
+            <Route path="/products/:id" element={businessSector === "CATERING" ? <ProductEditPage user={user} /> : <ServiceEditPage user={user} />} />
 
-            <Route path="/orders" element={<OrderMainPage />} />
-            <Route path="/orders/create" element={<OrderCreationPage />} />
-            <Route path="/orders/:id" element={<OrderCreationPage />} />
+            <Route path="/orders" element={<OrderMainPage user={user} />} />
+            <Route path="/orders/create" element={<OrderCreationPage user={user} />} />
+            <Route path="/orders/:id" element={<OrderCreationPage user={user} />} />
             <Route path="/discounts" element={<DiscountMainPage user={user}/>}/>
             <Route path="/discounts/create" element={<DiscountCreationPage user={user} />}/>
             <Route path="/discounts/edit/:id" element={<DiscountCreationPage user={user} />} />
-            <Route path="/orders/closed" element={<ClosedOrdersPage />} />
+            <Route path="/orders/closed" element={<ClosedOrdersPage user={user}/>} />
             <Route path="/reservations" element={<ReservationsPage user={user}/>} />
           </>
-        )}
+        )}       
+
 
         {/* OWNER ROUTES */}
         {user?.role === "BUSINESS_ADMIN" && (
@@ -113,8 +146,9 @@ function App() {
               />
             } />
 
-            <Route path="/products" element={<ProductsMainPage user={user} />} />
-            <Route path="/products/add" element={<ProductCreationPage user={user} />} />
+            {/* CHECK WHETHER IT IS NEEDED */}
+            <Route path="/products" element={businessSector === "CATERING" ? <ProductsMainPage user={user} /> : <ServiceMainPage user={user} />} />
+            <Route path="/products/add" element={businessSector === "CATERING" ? <ProductCreationPage user={user} /> : <ServiceCreationPage user={user} />} />
 
             <Route path="/orders" element={<OrderMainPage user={user} />} />
             <Route path="/orders/closed" element={<ClosedOrdersPage user={user} />} />

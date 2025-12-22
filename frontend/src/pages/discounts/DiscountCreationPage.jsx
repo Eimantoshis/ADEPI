@@ -32,9 +32,34 @@ const DiscountCreationPage = ({ user }) => {
   const isManager = user?.role === 'MANAGER';
   const isBusinessAdmin = user?.role === 'BUSINESS_ADMIN';
 
+  const [businessSector, setBusinessSector] = useState(null);
+
+  useEffect(() => {
+    const checkBusinessSector = async () => {
+      try {
+        const res = await fetch('/api/business/sector', {
+          credentials: 'include'
+        });
+        
+        if (res.ok) {
+          const data = await res.json();
+          setBusinessSector(data.sector);          
+        } else {
+          setBusinessSector(null);
+        }
+      } catch (error) {
+        console.error('Business sector check failed:', error);
+        setBusinessSector(null);
+      }
+    }
+
+    if (user && user.role !== "SUPER_ADMIN") {
+      checkBusinessSector();
+    }
+  }, [user]);
+
   useEffect(() => {
     if (isManager && user?.employerBusiness?.id) {
-      
       setSelectedBusinessId(user.employerBusiness.id);
       setSelectedBusinessName(user.employerBusiness.name);
     }
@@ -200,7 +225,7 @@ const DiscountCreationPage = ({ user }) => {
     }
 
     if (applyToIndividual && !selectedProductId) {
-      showNotification('error', 'Validation Error', 'Please select a product for individual item discount');
+      showNotification('error', 'Validation Error', `Please select a ${businessSector === "CATERING" ? "product" : "service"} for individual item discount`);
       return;
     }
   
@@ -292,7 +317,7 @@ const DiscountCreationPage = ({ user }) => {
             </div>
           )}
 
-          {( (isBusinessAdmin && businesses.length === 1)) && selectedBusinessId && (
+          {((isBusinessAdmin && businesses.length === 1) || isManager) && selectedBusinessId && (
             <div className="bg-slate-700/30 rounded-xl px-6 py-4 border border-slate-500/30">
               <label className="block text-slate-400 text-sm font-medium mb-1">
                 Business
@@ -381,9 +406,11 @@ const DiscountCreationPage = ({ user }) => {
             </div>
           </div>
 
-          {/* Apply to Individual */}
+          {/* Apply to Individual - with sector-based text */}
           <div className="bg-slate-600/30 rounded-xl flex items-center justify-between px-6 py-4 border border-slate-500/30">
-            <span className="text-white font-medium">Apply to individual item</span>
+            <span className="text-white font-medium">
+              Apply to individual {businessSector === "CATERING" ? "item" : "service"}
+            </span>
             <button
               onClick={() => setApplyToIndividual(!applyToIndividual)}
               className={`w-14 h-8 rounded-full transition-colors relative ${
@@ -398,10 +425,12 @@ const DiscountCreationPage = ({ user }) => {
             </button>
           </div>
 
-          {/* Product Selector */}
+          {/* Product Selector - with sector-based text */}
           {applyToIndividual && (
             <div className="relative">
-              <label className="block text-slate-300 text-sm font-medium mb-2">Select Product</label>
+              <label className="block text-slate-300 text-sm font-medium mb-2">
+                Select {businessSector === "CATERING" ? "Product" : "Service"}
+              </label>
               {!selectedBusinessId ? (
                 <div className="w-full px-4 py-3 bg-slate-700/30 border border-slate-500/30 rounded-xl text-slate-500 italic">
                   Please select a business first
@@ -414,7 +443,9 @@ const DiscountCreationPage = ({ user }) => {
                     disabled={loadingProducts}
                   >
                     <span className={selectedProductName ? 'text-white' : 'text-slate-500'}>
-                      {loadingProducts ? 'Loading products...' : (selectedProductName || 'Select a product')}
+                      {loadingProducts 
+                        ? `Loading ${businessSector === "CATERING" ? "products" : "services"}...` 
+                        : (selectedProductName || `Select a ${businessSector === "CATERING" ? "product" : "service"}`)}
                     </span>
                     <ChevronDown className="w-5 h-5 text-slate-400" />
                   </button>
@@ -438,7 +469,7 @@ const DiscountCreationPage = ({ user }) => {
                   
                   {!loadingProducts && products.length === 0 && (
                     <div className="mt-2 text-sm text-slate-400 italic">
-                      No products available for this business
+                      No {businessSector === "CATERING" ? "products" : "services"} available for this business
                     </div>
                   )}
                 </>

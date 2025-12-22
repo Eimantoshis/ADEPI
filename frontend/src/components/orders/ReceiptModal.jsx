@@ -8,7 +8,9 @@ export function ReceiptModal({ order, business, onCancel }) {
         items = [],
         tip = 0,
         paymentType,
-        createdAt
+        createdAt,
+        businessSector,
+        employeeName
     } = order;
 
     // Group identical items together
@@ -69,7 +71,7 @@ export function ReceiptModal({ order, business, onCancel }) {
                     <p className="text-slate-500 text-sm">{business?.phoneNumber || 'Phone Number'}</p>
                     <div className="mt-4 flex justify-between text-[10px] uppercase tracking-widest text-slate-400 font-bold">
                         <span>{formatDate(createdAt || new Date())}</span>
-                        <span>{tableName}</span>
+                        <span>{businessSector === "CATERING" ? tableName : employeeName}</span>
                     </div>
                 </div>
 

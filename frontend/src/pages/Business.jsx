@@ -27,12 +27,15 @@ function Business({ user, setUser, setSelectedBusiness }) {
     const [placesLoading, setPlacesLoading] = useState(false);
     const [newPlace, setNewPlace] = useState({ placeName: '', type: 'TABLE' });
     
+    const availableBusinessSectors = ["CATERING", "BEAUTY"]
+
     const [formData, setFormData] = useState({
         businessName: '',
         country: '',
         address: '',
         businessEmail: '',
-        phoneNumber: ''
+        phoneNumber: '',
+        businessSector: ''
     });
 
     useEffect(() => {
@@ -122,7 +125,8 @@ function Business({ user, setUser, setSelectedBusiness }) {
             country: '',
             address: '',
             businessEmail: '',
-            phoneNumber: ''
+            phoneNumber: '',
+            businessSector: ''
         });
         setShowModal(true);
     };
@@ -142,7 +146,8 @@ function Business({ user, setUser, setSelectedBusiness }) {
             country: business.country,
             address: business.address,
             businessEmail: business.email,
-            phoneNumber: business.phoneNumber
+            phoneNumber: business.phoneNumber,
+            businessSector: business.sector
         });
         setShowActionMenu(null);
         setShowModal(true);
@@ -292,7 +297,8 @@ function Business({ user, setUser, setSelectedBusiness }) {
                         country: formData.country,
                         address: formData.address,
                         email: formData.businessEmail,
-                        phoneNumber: formData.phoneNumber
+                        phoneNumber: formData.phoneNumber,
+                        sector: formData.businessSector
                     })
                 });
 
@@ -505,13 +511,15 @@ function Business({ user, setUser, setSelectedBusiness }) {
                                                 <UserPlus className="w-5 h-5" />
                                                 Manage Employees
                                             </button>
-                                            <button
-                                                onClick={() => handleManagePlaces(business)}
-                                                className="action-button px-4 py-3 bg-gray-800 hover:bg-gray-700 text-white font-semibold transition rounded-lg flex items-center gap-2"
-                                            >
-                                                <Table2 className="w-4 h-4" />
-                                                Places
-                                            </button>
+                                            { business.sector === "CATERING" && (
+                                                <button
+                                                    onClick={() => handleManagePlaces(business)}
+                                                    className="action-button px-4 py-3 bg-gray-800 hover:bg-gray-700 text-white font-semibold transition rounded-lg flex items-center gap-2"
+                                                >
+                                                    <Table2 className="w-4 h-4" />
+                                                    Places
+                                                </button>
+                                            )}
                                             <button
                                                 onClick={() => handleEditBusiness(business)}
                                                 className="action-button px-4 py-3 bg-slate-500 hover:bg-slate-600 text-white font-semibold transition rounded-lg"
@@ -555,6 +563,28 @@ function Business({ user, setUser, setSelectedBusiness }) {
                                 </div>
                             )}
                             <div className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-200 mb-2">
+                                        Business Sector
+                                    </label>
+                                    <select
+                                        name="businessSector"
+                                        value={formData.businessSector}
+                                        onChange={handleInputChange}
+                                        disabled={editingBusiness}
+                                        className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 disabled:opacity-50"
+                                    >
+                                        <option value="" disabled>
+                                            Select a business sector
+                                        </option>
+
+                                        {availableBusinessSectors.map((sector) => (
+                                            <option key={sector} value={sector}>
+                                                {sector.charAt(0).toUpperCase() + sector.slice(1).toLowerCase()}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-200 mb-2">
                                         Business Name

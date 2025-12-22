@@ -180,7 +180,7 @@ export const getProductById = async (req, res) => {
 
 export const createProduct = async (req, res) => {
     try {
-        const { name, description, price, taxRateId, status, variationGroups } = req.body;
+        const { name, description, price, taxRateId, status, performedById, variationGroups } = req.body;
 
         if (!req.user) {
             logWarn('Unauthorized createProduct attempt', {
@@ -188,6 +188,33 @@ export const createProduct = async (req, res) => {
             });
             return res.status(401).json({ error: "Unauthorized" });
         }
+
+        const businessId = req.user.businessId;
+
+        if (!businessId) {
+            logWarn('Product creation failed - user has no business', {
+                userId: req.user.id,
+                email: req.user.email
+            });
+            return res.status(400).json({ error: "User is not assigned to any business" });
+        }
+
+        // Fetch business to check sector
+        const business = await prisma.business.findUnique({
+            where: { id: businessId },
+            select: { sector: true }
+        });
+
+        if (!business) {
+            logWarn('Product creation failed - business not found', {
+                userId: req.user.id,
+                email: req.user.email,
+                businessId
+            });
+            return res.status(400).json({ error: "Business not found" });
+        }
+
+        const isCatering = business.sector === 'CATERING';
 
         // Validate product name
         const namePattern = /^(?!\s)[\p{L}0-9&\-_\. ]{2,50}(?<!\s)$/u;
@@ -247,6 +274,15 @@ export const createProduct = async (req, res) => {
             return res.status(400).json({ error: "Invalid tax group" });
         }
 
+        if (!isCatering && !performedById) {
+            logWarn('Product creation failed - employee not selected', {
+                userId: req.user.id,
+                email: req.user.email,
+                businessSector: business.sector
+            });
+            return res.status(400).json({ error: "Employee not selected" });
+        }
+
         // Validate variation groups
         for (let group of variationGroups || []) {
             const groupPattern = /^(?!\s)[\p{L}0-9 \-_&]{1,30}(?<!\s)$/u;
@@ -280,41 +316,34 @@ export const createProduct = async (req, res) => {
             }
         }
 
-        const businessId = req.user.businessId;
-
-        if (!businessId) {
-            logWarn('Product creation failed - user has no business', {
-                userId: req.user.id,
-                email: req.user.email
-            });
-            return res.status(400).json({ error: "User is not assigned to any business" });
-        }
-
-
-
         const createdProduct = await prisma.$transaction(async (tx) => {
-            return await tx.product.create({
-                data: {
-                    name,
-                    description,
-                    price: parseFloat(price),
-                    taxRateId: taxRateId,
-                    status,
-                    businessId,
+            const productData = {
+                name,
+                description,
+                price: parseFloat(price),
+                taxRateId: taxRateId,
+                status,
+                businessId,
 
-                    // Nested creation of variation groups
-                    variationGroups: {
-                        create: (variationGroups || []).map((group) => ({
-                            group: group.groupName,
-                            variations: {
-                                create: (group.variations || []).map((v) => ({
-                                    option: v.variationName,
-                                    priceModifier: v.priceModifier
-                                }))
-                            }
-                        }))
-                    }
-                },
+                variationGroups: {
+                    create: (variationGroups || []).map((group) => ({
+                        group: group.groupName,
+                        variations: {
+                            create: (group.variations || []).map((v) => ({
+                                option: v.variationName,
+                                priceModifier: v.priceModifier
+                            }))
+                        }
+                    }))
+                }
+            };
+
+            if (performedById) {
+                productData.performedById = performedById;
+            }
+
+            return await tx.product.create({
+                data: productData,
                 include: {
                     variationGroups: {
                         include: { variations: true }
@@ -327,9 +356,11 @@ export const createProduct = async (req, res) => {
             userId: req.user.id,
             email: req.user.email,
             businessId,
+            businessSector: business.sector,
             productId: createdProduct.id,
             productName: createdProduct.name,
-            variationGroupCount: createdProduct.variationGroups.length
+            variationGroupCount: createdProduct.variationGroups.length,
+            hasPerformedBy: !!performedById
         });
 
         res.status(201).json({ product: createdProduct });
@@ -348,7 +379,7 @@ export const createProduct = async (req, res) => {
 export const updateProduct = async (req, res) => {
     try {
         const { productId } = req.params;
-        const { name, description, price, taxRateId, status, variationGroups } = req.body;
+        const { name, description, price, taxRateId, status, performedById, variationGroups } = req.body;
 
         if (!req.user) {
             logWarn('Unauthorized updateProduct attempt', {
@@ -497,7 +528,8 @@ export const updateProduct = async (req, res) => {
                     description: description ?? product.description,
                     price: price ?? product.price,
                     taxRateId: taxRateId ?? product.taxRateId,
-                    status: status ?? product.status
+                    status: status ?? product.status,
+                    performedById: performedById
                 }
                 // include: { variationGroups: { include: { variations: true } } }
             });

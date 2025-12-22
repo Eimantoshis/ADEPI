@@ -17,6 +17,7 @@ function getDiscountLabelById(discounts, id) {
 }
 
 export function OrderPaymentModal({
+  businessSector,
   tableName,
   items,
   total,
@@ -39,6 +40,11 @@ export function OrderPaymentModal({
     initialPaymentType !== undefined ? initialPaymentType : "CARD"
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [cardComplete, setCardComplete] = useState({
+    cardNumber: false,
+    cardExpiry: false,
+    cardCvc: false,
+  });
   const stripe = useStripe();
   const elements = useElements();
 
@@ -86,7 +92,7 @@ export function OrderPaymentModal({
 
   const change =
     paymentType === "CASH"
-      ? paid - grandTotal
+      ? paid - grandTotal - tip
       : 0;
 
   const handleConfirm = async () => {
@@ -109,23 +115,27 @@ export function OrderPaymentModal({
       
       if (error) {
         console.error(error.message);
-        alert(error.message);
         setIsSubmitting(false);
         return;
       }
-      
-      paymentMethodId = paymentMethod.id;
+
+      onConfirm({
+        paymentSum: paid,
+        paymentType,
+        tip: tipValue,
+        paymentMethodId: paymentMethod.id,
+        itemsTotal: total,
+      });
+    } else {
+      onConfirm({
+        paymentSum: paid,
+        paymentType,
+        tip: tipValue,
+        itemsTotal: total,
+      });
     }
-  
-    onConfirm({
-      paymentSum: paid,
-      paymentType,
-      tip: tipValue,
-      paymentMethodId,
-    });
-    
-    setIsSubmitting(false);
   };
+
   const handlePaidAmountChange = (e) => {
     if (paymentType === "CASH") {
       setPaidAmount(e.target.value);
@@ -151,6 +161,13 @@ export function OrderPaymentModal({
     }
   };
 
+  const isCardComplete = cardComplete.cardNumber && cardComplete.cardExpiry && cardComplete.cardCvc;
+  const canConfirm = paymentType === "CASH" 
+    ? change >= 0 
+    : paymentType === "CARD" 
+      ? isCardComplete 
+      : true;
+
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
       <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30">
@@ -158,7 +175,7 @@ export function OrderPaymentModal({
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-500/30">
           <h2 className="font-bold text-xl text-white text-center">
-            Payment for {tableName}
+            Payment for {businessSector === "CATERING" ? tableName : "Visit"}
           </h2>
         </div>
 
@@ -236,17 +253,6 @@ export function OrderPaymentModal({
             />
           </div>
 
-          {paymentType === "CASH" && change !== 0 && (
-            <div className={`p-3 rounded-lg border ${
-              change > 0 
-                ? "bg-green-500/10 border-green-500/30 text-green-300" 
-                : "bg-red-500/10 border-red-500/30 text-red-300"
-            }`}>
-              {change > 0 ? "Change: " : "Missing: "}
-              {Math.abs(change).toFixed(2)} €
-            </div>
-          )}
-
           {/* Tip */}
           <div>
             <label className="text-slate-300 text-sm">Tip</label>
@@ -312,32 +318,39 @@ export function OrderPaymentModal({
             </div>
           )}
           {paymentType === "CARD" && (
-          <div className="mb-4 space-y-2">
-            <div>
-              <label className="text-slate-300 text-sm">Card Number</label>
-              <div className="p-3 border border-slate-500/30 rounded-lg bg-slate-700">
-                <CardNumberElement options={cardOptions}/>
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <div className="flex-1">
-                <label className="text-slate-300 text-sm">Expiry Date</label>
+            <div className="mb-4 space-y-2">
+              <div>
+                <label className="text-slate-300 text-sm">Card Number *</label>
                 <div className="p-3 border border-slate-500/30 rounded-lg bg-slate-700">
-                  <CardExpiryElement options={cardOptions}/>
+                  <CardNumberElement 
+                    options={cardOptions}
+                    onChange={(e) => setCardComplete(prev => ({ ...prev, cardNumber: e.complete }))}
+                  />
                 </div>
               </div>
-              <div className="flex-1">
-                <label className="text-slate-300 text-sm">CVC</label>
-                <div className="p-3 border border-slate-500/30 rounded-lg bg-slate-700">
-                  <CardCvcElement options={cardOptions}/>
+              <div className="flex gap-2">
+                <div className="flex-1">
+                  <label className="text-slate-300 text-sm">Expiry Date *</label>
+                  <div className="p-3 border border-slate-500/30 rounded-lg bg-slate-700">
+                    <CardExpiryElement 
+                      options={cardOptions}
+                      onChange={(e) => setCardComplete(prev => ({ ...prev, cardExpiry: e.complete }))}
+                    />
+                  </div>
+                </div>
+                <div className="flex-1">
+                  <label className="text-slate-300 text-sm">CVC *</label>
+                  <div className="p-3 border border-slate-500/30 rounded-lg bg-slate-700">
+                    <CardCvcElement 
+                      options={cardOptions}
+                      onChange={(e) => setCardComplete(prev => ({ ...prev, cardCvc: e.complete }))}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
         </div>
-
-        
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-slate-500/30 flex gap-3">
@@ -350,8 +363,8 @@ export function OrderPaymentModal({
 
           <button
             onClick={handleConfirm}
-            disabled={isSubmitting || (paymentType === "CASH" && change < 0)}
-            className="flex-1 bg-green-600 text-white py-3 rounded-lg disabled:opacity-50"
+            disabled={isSubmitting || !canConfirm}
+            className="flex-1 bg-green-600 text-white py-3 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Confirm
           </button>
