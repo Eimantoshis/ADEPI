@@ -784,11 +784,6 @@ function OrderCreationPage({ user }) {
     } finally {
       setIsProcessing(false);
     }
-
-    setShowConfirmPayment(false);
-    setPendingPayment(null);
-    setOrderItems([]);
-    navigate("/orders");
   };
 
   if (productsLoading || orderLoading || placesLoading) {
