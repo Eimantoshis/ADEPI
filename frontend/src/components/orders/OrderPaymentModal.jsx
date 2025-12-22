@@ -92,12 +92,17 @@ export function OrderPaymentModal({
 
   const handleConfirm = async () => {
     setIsSubmitting(true);
-
-    let cardElement = null;
+  
+    let paymentMethodId = null;
+  
     if (paymentType === "CARD") {
-      if (!stripe || !elements) return;
-      cardElement = elements.getElement(CardNumberElement);
-    
+      if (!stripe || !elements) {
+        setIsSubmitting(false);
+        return;
+      }
+      
+      const cardElement = elements.getElement(CardNumberElement);
+      
       const { error, paymentMethod } = await stripe.createPaymentMethod({
         type: 'card',
         card: cardElement,

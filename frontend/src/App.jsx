@@ -124,13 +124,14 @@ function App() {
             <Route path="/orders" element={<OrderMainPage user={user} />} />
             <Route path="/orders/create" element={<OrderCreationPage user={user} />} />
             <Route path="/orders/:id" element={<OrderCreationPage user={user} />} />
-            <Route path="/discounts" element={<DiscountMainPage />}/>
-            <Route path="/discounts/create" element={<DiscountCreationPage />}/>
-            <Route path="/discounts/edit/:id" element={<DiscountCreationPage />} />
-            <Route path="/orders/closed" element={<ClosedOrdersPage user={user} />} />
+            <Route path="/discounts" element={<DiscountMainPage user={user}/>}/>
+            <Route path="/discounts/create" element={<DiscountCreationPage user={user} />}/>
+            <Route path="/discounts/edit/:id" element={<DiscountCreationPage user={user} />} />
+            <Route path="/orders/closed" element={<ClosedOrdersPage user={user}/>} />
             <Route path="/reservations" element={<ReservationsPage user={user}/>} />
           </>
         )}       
+
 
         {/* OWNER ROUTES */}
         {user?.role === "BUSINESS_ADMIN" && (
@@ -164,9 +165,9 @@ function App() {
             } />
 
             <Route path="/taxes" element={<Taxes user={user} />} />
-            <Route path="/discounts" element={<DiscountMainPage />}/>
+            <Route path="/discounts" element={<DiscountMainPage user={user} />}/>
             <Route path="/discounts/create" element={<DiscountCreationPage user={user} />}/>
-            <Route path="/discounts/edit/:id" element={<DiscountCreationPage />} />
+            <Route path="/discounts/edit/:id" element={<DiscountCreationPage user={user} />} />
           </>
         )}
 
