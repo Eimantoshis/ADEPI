@@ -92,6 +92,7 @@
     products     Product[]
     orders       Order[]
     reservations Reservation[]
+    employeeOrders   Order[]     @relation("EmployeeAssignedToOrder")
   }
 
   model Place {
@@ -185,9 +186,10 @@
     status         OrderStatus
     specialRequest String?
 
-    //cia kad butu tie stalai prie orders
-    place   Place  @relation(fields: [placeId], references: [id])
-    placeId String
+    place      Place?  @relation(fields: [placeId], references: [id])
+    placeId    String?
+    employee   User?   @relation("EmployeeAssignedToOrder", fields: [employeeId], references: [id])
+    employeeId String?
 
     items    OrderItem[]
     payments OrderPayment[]

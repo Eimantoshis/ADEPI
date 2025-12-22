@@ -17,11 +17,13 @@ function ServiceEditPage({ user }) {
     const [showVarGroupNameInput, setShowVarGroupNameInput] = useState(false);
     const [showDiscardModal, setShowDiscardModal] = useState(false);
     const [showValidationModal, setShowValidationModal] = useState(false);
+    const [showRemoveConfirmModal, setShowRemoveConfirmModal] = useState(false);
     const [validationMessage, setValidationMessage] = useState("");
     const [validationTitle, setValidationTitle] = useState("");
     const [validationType, setValidationType] = useState("error");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [originalProduct, setOriginalProduct] = useState(null); 
+
 
     const [newVariationInputs, setNewVariationInputs] = useState({});
     const [editingVariation, setEditingVariation] = useState(null); // { groupIndex, variationIndex }
@@ -39,17 +41,30 @@ function ServiceEditPage({ user }) {
 
     const [employees, setEmployees] = useState([]);
 
-    // Check if there are unsaved changes
+    const normalizeVariationGroups = (groups) => {
+        if (!groups) return [];
+        return groups.map(group => ({
+            ...group,
+            variations: (group.variations || []).map(v => ({
+                ...v,
+                priceModifier: parseFloat(v.priceModifier)
+            }))
+        }));
+    };
+
     const hasUnsavedChanges = useMemo(() => {
         if (!originalProduct) return false;
         
+        const normalizedCurrent = normalizeVariationGroups(product.variationGroups);
+        const normalizedOriginal = normalizeVariationGroups(originalProduct.variationGroups);
+
         return (
             product.name !== originalProduct.name ||
             product.description !== originalProduct.description ||
-            product.price !== originalProduct.price ||
+            parseFloat(product.price) !== parseFloat(originalProduct.price) ||
             product.taxRateId !== originalProduct.taxRateId ||
             product.status !== originalProduct.status ||
-            JSON.stringify(product.variationGroups) !== JSON.stringify(originalProduct.variationGroups)
+            JSON.stringify(normalizedCurrent) !== JSON.stringify(normalizedOriginal)
         );
     }, [product, originalProduct]);
 
@@ -59,6 +74,15 @@ function ServiceEditPage({ user }) {
         } else {
             navigate(-1);
         }
+    };
+
+    const handleRemoveClick = () => {
+        setShowRemoveConfirmModal(true);
+    };
+
+    const handleConfirmRemove = async () => {
+        setShowRemoveConfirmModal(false);
+        await handleStatusChange("REMOVED");
     };
 
     const handleDiscardAndGoBack = () => {
@@ -676,7 +700,7 @@ function ServiceEditPage({ user }) {
                             
                             {product.status !== "REMOVED" && (
                                 <button
-                                    onClick={() => handleStatusChange("REMOVED")}
+                                    onClick={handleRemoveClick}
                                     disabled={isSubmitting}
                                     className="flex items-center gap-2 bg-gradient-to-r from-gray-500 to-gray-600 hover:from-gray-600 hover:to-gray-700 text-white font-semibold px-5 py-2.5 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
@@ -1058,7 +1082,7 @@ function ServiceEditPage({ user }) {
                             New Variation Group
                         </h2>
                         <p className="text-slate-300 text-sm text-center mb-6">
-                            Enter a name for the variation group (e.g., Size, Color, Type)
+                            Enter a name for the variation group (e.g., Type, Gender)
                         </p>
 
                         <div className="mb-6">
@@ -1164,8 +1188,8 @@ function ServiceEditPage({ user }) {
                                     </li>
                                 )}
                                 {/* Check for variation group changes */}
-                                {(product.variationGroups?.length !== originalProduct?.variationGroups?.length || 
-                                JSON.stringify(product.variationGroups) !== JSON.stringify(originalProduct?.variationGroups)) && (
+                                {(JSON.stringify(normalizeVariationGroups(product.variationGroups)) !== 
+                                JSON.stringify(normalizeVariationGroups(originalProduct?.variationGroups))) && (
                                     <li className="flex items-center gap-2">
                                         • Variation groups: 
                                         <span className="text-green-300">Modified</span>
@@ -1186,6 +1210,42 @@ function ServiceEditPage({ user }) {
                                 className="flex-1 px-5 py-3 font-semibold text-white transition rounded-lg bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700"
                             >
                                 Discard & Leave
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Remove Confirmation Modal */}
+            {showRemoveConfirmModal && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[70] p-4">
+                    <div className="bg-gradient-to-br from-slate-600/90 to-slate-700/80 backdrop-blur-md rounded-2xl shadow-xl max-w-md w-full border border-slate-500/30 p-6">
+                        <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-red-500/20 flex items-center justify-center border border-red-400/30">
+                            <Trash2 className="w-6 h-6 text-red-400" />
+                        </div>
+                        
+                        <h2 className="text-xl font-semibold text-white text-center mb-2">
+                            Remove Product
+                        </h2>
+                        
+                        <p className="text-slate-300 text-center mb-6">
+                            Are you sure you want to remove "{product.name}"? This product will no longer be visible to customers.
+                        </p>
+                        
+                        <div className="flex gap-3">
+                            <button
+                                onClick={() => setShowRemoveConfirmModal(false)}
+                                disabled={isSubmitting}
+                                className="flex-1 px-5 py-3 bg-slate-600 hover:bg-slate-700 text-white font-semibold rounded-lg transition border border-slate-500 disabled:opacity-50"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleConfirmRemove}
+                                disabled={isSubmitting}
+                                className="flex-1 px-5 py-3 font-semibold text-white transition rounded-lg bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 disabled:opacity-50"
+                            >
+                                {isSubmitting ? "Removing..." : "Remove"}
                             </button>
                         </div>
                     </div>
@@ -1215,8 +1275,8 @@ function ServiceEditPage({ user }) {
                                 onClick={() => setShowValidationModal(false)}
                                 className={`flex-1 px-5 py-3 font-semibold text-white transition rounded-lg ${getButtonColor()}`}
                             >
-                                {validationType === "error" ? "OK, I'll fix it" : 
-                                 validationType === "warning" ? "OK, I understand" : 
+                                {validationType === "error" ? "OK" : 
+                                 validationType === "warning" ? "Understand" : 
                                  "Got it"}
                             </button>
                         </div>

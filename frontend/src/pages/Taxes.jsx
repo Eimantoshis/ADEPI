@@ -592,12 +592,12 @@ function Taxes({ user }) {
                                     value={formData.title}
                                     onChange={(e) => {
                                         const value = e.target.value;
-                                        if (value === '' || /^\d+$/.test(value)) {
-                                        setFormData({ ...formData, title: value });
+                                        if (/^[a-zA-Z]*$/.test(value)) {
+                                            setFormData({ ...formData, title: value });
                                         }
                                     }}
                                     onKeyDown={(e) => {
-                                        if (!/\d|Backspace|Delete|Tab|ArrowLeft|ArrowRight|ArrowUp|ArrowDown/.test(e.key)) {
+                                        if (!/[a-zA-Z]|Backspace|Delete|Tab|ArrowLeft|ArrowRight|ArrowUp|ArrowDown/.test(e.key)) {
                                         e.preventDefault();
                                         }
                                     }}
@@ -605,7 +605,7 @@ function Taxes({ user }) {
                                     required
                                     disabled={actionLoading}
                                     className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:border-slate-400 disabled:opacity-50"
-                                    />
+                                />
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-slate-300 mb-1">

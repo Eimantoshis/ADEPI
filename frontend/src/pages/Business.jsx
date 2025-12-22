@@ -511,13 +511,15 @@ function Business({ user, setUser, setSelectedBusiness }) {
                                                 <UserPlus className="w-5 h-5" />
                                                 Manage Employees
                                             </button>
-                                            <button
-                                                onClick={() => handleManagePlaces(business)}
-                                                className="action-button px-4 py-3 bg-gray-800 hover:bg-gray-700 text-white font-semibold transition rounded-lg flex items-center gap-2"
-                                            >
-                                                <Table2 className="w-4 h-4" />
-                                                Places
-                                            </button>
+                                            { business.sector === "CATERING" && (
+                                                <button
+                                                    onClick={() => handleManagePlaces(business)}
+                                                    className="action-button px-4 py-3 bg-gray-800 hover:bg-gray-700 text-white font-semibold transition rounded-lg flex items-center gap-2"
+                                                >
+                                                    <Table2 className="w-4 h-4" />
+                                                    Places
+                                                </button>
+                                            )}
                                             <button
                                                 onClick={() => handleEditBusiness(business)}
                                                 className="action-button px-4 py-3 bg-slate-500 hover:bg-slate-600 text-white font-semibold transition rounded-lg"
@@ -569,7 +571,8 @@ function Business({ user, setUser, setSelectedBusiness }) {
                                         name="businessSector"
                                         value={formData.businessSector}
                                         onChange={handleInputChange}
-                                        className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400"
+                                        disabled={editingBusiness}
+                                        className="w-full px-4 py-2 bg-slate-700/50 border border-slate-500/30 rounded-lg text-white focus:outline-none focus:border-slate-400 disabled:opacity-50"
                                     >
                                         <option value="" disabled>
                                             Select a business sector

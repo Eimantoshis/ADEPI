@@ -74,7 +74,7 @@ export const getOrders = async (req, res) => {
 
     const orders = await prisma.order.findMany({
       where,
-      include: { place: true },
+      include: { place: true, items: { include: { product: true } }, employee: true },
       orderBy: { dateTime: "desc" },
     });
 
@@ -380,7 +380,7 @@ export const getTodaysSales = async (req, res) => {
 // body: { placeId, items[], status?, payment{ paymentType, tip?, total } }
 export const createOrder = async (req, res) => {
   try {
-    const { placeId, items, status, payment } = req.body;
+    const { placeId, items, status, payment, employeeId } = req.body;
 
     if (!req.user) {
       logWarn('Unauthorized createOrder attempt', {
@@ -409,19 +409,42 @@ export const createOrder = async (req, res) => {
       return res.status(400).json({ error: "Order must contain at least one item" });
     }
 
-    let assignedPlaceId = placeId;
+    const businessSector = await prisma.business.findUnique({
+      where: { id: businessId },
+      select: { sector: true }
+    })
 
-    if (!assignedPlaceId) {
-      assignedPlaceId = await findNextFreePlaceId(businessId);
+    let placeData = {};
+    let userConnect = {}
+
+    if (businessSector.sector === "CATERING") {
+      let assignedPlaceId = placeId;
+
       if (!assignedPlaceId) {
-        return res.status(400).json({ error: "No place configured for this business" });
+        assignedPlaceId = await findNextFreePlaceId(businessId);
+        if (!assignedPlaceId) {
+          return res.status(400).json({ error: "No place configured for this business" });
+        }
+        logInfo('Auto-assigned free place for order', {
+          userId: req.user.id,
+          email: req.user.email,
+          businessId,
+          placeId: assignedPlaceId
+        });
       }
-      logInfo('Auto-assigned free place for order', {
-        userId: req.user.id,
-        email: req.user.email,
-        businessId,
-        placeId: assignedPlaceId
-      });
+      placeData = { placeId: assignedPlaceId };
+    } else {
+      userConnect = {
+        user: {
+          connect: { id: userId },
+        },
+        business: {
+          connect: { id: businessId },
+        },
+        employee: {
+          connect: { id: employeeId },
+        },
+      }
     }
 
 
@@ -434,9 +457,8 @@ export const createOrder = async (req, res) => {
 
     const order = await prisma.order.create({
       data: {
-        userId,
-        businessId,
-        placeId: placeId,
+        ...userConnect,
+        ...placeData,
         status: effectiveStatus,
         dateTime: new Date(),
         price: total,
@@ -555,6 +577,11 @@ export const updateOrder = async (req, res) => {
 
     const { placeId, items, status, payment } = req.body;
 
+    let placeData = {};
+
+    if (existing.sector === "CATERING") {
+      placeData = { placeId: placeId || existing.placeId };
+    }
 
     const total = items.reduce(
       (sum, i) => sum + Number(i.price) * (i.amount ?? 1),
@@ -568,7 +595,7 @@ export const updateOrder = async (req, res) => {
       await tx.orderItem.deleteMany({ where: { orderId } });
 
       const data = {
-        placeId: placeId || existing.placeId,
+        ...placeData,
         status: effectiveStatus,
         price: total,
         dateTime: new Date(),

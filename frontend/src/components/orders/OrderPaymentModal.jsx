@@ -17,6 +17,7 @@ function getDiscountLabelById(discounts, id) {
 }
 
 export function OrderPaymentModal({
+  businessSector,
   tableName,
   items,
   total,
@@ -86,7 +87,7 @@ export function OrderPaymentModal({
 
   const change =
     paymentType === "CASH"
-      ? paid - grandTotal
+      ? paid - grandTotal - tip
       : 0;
 
   const handleConfirm = async () => {
@@ -96,25 +97,32 @@ export function OrderPaymentModal({
     if (paymentType === "CARD") {
       if (!stripe || !elements) return;
       cardElement = elements.getElement(CardNumberElement);
-    }
     
-    const { error, paymentMethod } = await stripe.createPaymentMethod({
-      type: 'card',
-      card: cardElement,
-    });
-    
-    if (error) {
-      setError(error.message);
-      return;
-    }
+      const { error, paymentMethod } = await stripe.createPaymentMethod({
+        type: 'card',
+        card: cardElement,
+      });
+      
+      if (error) {
+        setError(error.message);
+        return;
+      }
 
-    onConfirm({
-      paymentSum: paid,
-      paymentType,
-      tip: tipValue,
-      paymentMethodId: paymentMethod.id,
-      itemsTotal: total,
-    });
+      onConfirm({
+        paymentSum: paid,
+        paymentType,
+        tip: tipValue,
+        paymentMethodId: paymentMethod.id,
+        itemsTotal: total,
+      });
+    } else {
+      onConfirm({
+        paymentSum: paid,
+        paymentType,
+        tip: tipValue,
+        itemsTotal: total,
+      });
+    }
 };
   const handlePaidAmountChange = (e) => {
     if (paymentType === "CASH") {
@@ -148,7 +156,7 @@ export function OrderPaymentModal({
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-500/30">
           <h2 className="font-bold text-xl text-white text-center">
-            Payment for {tableName}
+            Payment for {businessSector === "CATERING" ? tableName : "Visit"}
           </h2>
         </div>
 
@@ -225,17 +233,6 @@ export function OrderPaymentModal({
               className="w-full mt-1 px-4 py-3 bg-slate-700/50 border border-slate-500/30 text-white rounded-xl focus:outline-none focus:border-slate-400"
             />
           </div>
-
-          {paymentType === "CASH" && change !== 0 && (
-            <div className={`p-3 rounded-lg border ${
-              change > 0 
-                ? "bg-green-500/10 border-green-500/30 text-green-300" 
-                : "bg-red-500/10 border-red-500/30 text-red-300"
-            }`}>
-              {change > 0 ? "Change: " : "Missing: "}
-              {Math.abs(change).toFixed(2)} €
-            </div>
-          )}
 
           {/* Tip */}
           <div>

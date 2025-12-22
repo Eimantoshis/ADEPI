@@ -17,7 +17,8 @@ export const createBusiness = async (req, res) => {
             country,
             address,
             businessEmail,
-            phoneNumber
+            phoneNumber,
+            businessSector
         } = req.body;
 
         if (!req.user) {
@@ -35,7 +36,7 @@ export const createBusiness = async (req, res) => {
             return res.status(403).json({ error: "Forbidden: Only business admins can create businesses" });
         }
 
-        if (!businessName || !country || !address || !businessEmail || !phoneNumber) {
+        if (!businessName || !country || !address || !businessEmail || !phoneNumber || !businessSector) {
             logWarn('Business creation failed - missing required fields', {
                 userId: req.user.id,
                 email: req.user.email,
@@ -44,7 +45,8 @@ export const createBusiness = async (req, res) => {
                     hasCountry: !!country,
                     hasAddress: !!address,
                     hasBusinessEmail: !!businessEmail,
-                    hasPhoneNumber: !!phoneNumber
+                    hasPhoneNumber: !!phoneNumber,
+                    hasBusinessSector: !!businessSector
                 }
             });
             return res.status(400).json({ error: "All business fields are required" });
@@ -75,7 +77,8 @@ export const createBusiness = async (req, res) => {
                 address,
                 email: businessEmail,
                 phoneNumber,
-                owner: req.user.id
+                owner: req.user.id,
+                sector: businessSector
             }
         });
 
@@ -388,12 +391,12 @@ export const getBusinessSectorByUser = async (req, res) => {
             return res.status(401).json({ error: "Unauthorized" });
         }
 
-        const allowedRoles = ['MANAGER', 'WORKER'];
+        const allowedRoles = ['BUSINESS_ADMIN', 'MANAGER', 'WORKER'];
 
         const whereClause = {}
 
         if (allowedRoles.includes(req.user.role)) {
-            whereClause.businessId = req.user.businessId;
+            whereClause.id = req.user.businessId;
         } else if (req.user.role !== 'SUPER_ADMIN') {
             logWarn('Forbidden getBusinessSectorByUser attempt', { 
                 userId: req.user.id,
@@ -404,8 +407,8 @@ export const getBusinessSectorByUser = async (req, res) => {
             return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
         }
 
-        const business = await prisma.business.findUnique({
-            where: whereClause,
+        const business = await prisma.business.findFirst({
+            where: { ...whereClause },
             select: { sector: true }
         });
 
@@ -645,7 +648,7 @@ export const getBusinessUsers = async (req, res) => {
         }
         const business = await prisma.business.findUnique({
             where: { id },
-            select: { id: true, owner: true }
+            select: { id: true, owner: true, sector: true }
         });
 
         if (!business) {
@@ -673,6 +676,12 @@ export const getBusinessUsers = async (req, res) => {
             return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
         }
 
+        let selectProducts = {}
+
+        if (business.sector === "BEAUTY") {
+            selectProducts = { products: true };
+        } 
+
         // Get users assigned to this business, excluding the owner
         const users = await prisma.user.findMany({
             where: {
@@ -695,7 +704,8 @@ export const getBusinessUsers = async (req, res) => {
                         name: true,
                         email: true
                     }
-                }
+                },
+                ...selectProducts
             }
         });
 

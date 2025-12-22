@@ -31,13 +31,23 @@ export function OrderVariationModal({ product, onCancel, onConfirm }) {
       
       // Otherwise, select this variation for this group only
       return {
+        ...prev,
         [groupId]: variation,
       };
     });
   };
 
   const handleConfirm = () => {
-    const selectedVariations = Object.values(selectedByGroup);
+    let selectedByGroupArray = [];
+    for (let group in selectedByGroup) {
+      selectedByGroupArray.push({ id: group, varOpt: selectedByGroup[group]})
+    }
+
+    const sortedSelectedByGroupArray = selectedByGroupArray.sort((a, b) => {
+      return a.id.localeCompare(b.id);
+    });
+
+    const selectedVariations = sortedSelectedByGroupArray.map(group => group.varOpt);
 
     // Require at least one variation if groups exist
     if (groups.length > 0 && !selectedVariations.length) {
@@ -90,7 +100,8 @@ export function OrderVariationModal({ product, onCancel, onConfirm }) {
             <div className="space-y-4">
               {groups.map((group) => {
                 const isGroupSelected = selectedGroup === group.id;
-                const isGroupDisabled = selectedGroup && selectedGroup !== group.id;
+                // const isGroupDisabled = selectedGroup && selectedGroup !== group.id;
+                const isGroupDisabled = false;
 
                 return (
                   <div

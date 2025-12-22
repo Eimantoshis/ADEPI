@@ -30,9 +30,37 @@ function OrderMainPage({ user }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const[businessSector, setBusinessSector] = useState(null);
+
   const handleOpenOrder = (orderId) => {
     navigate(`/orders/${orderId}`);
   };
+
+  useEffect(() => {
+    const checkBusinessSector = async () => {
+      try {
+        const res = await fetch('/api/business/sector', {
+          credentials: 'include'
+        });
+        
+        if (res.ok) {
+          const data = await res.json();
+          setBusinessSector(data.sector);          
+        } else {
+          setBusinessSector(null);
+        }
+      } catch (error) {
+        console.error('Business sector check failed:', error);
+        setBusinessSector(null);
+      } finally {
+        // setLoading(false);
+      }
+    }
+
+    if (user && user.role !== "SUPER_ADMIN") {
+      checkBusinessSector();
+    }
+  }, [user]);
 
   useEffect(() => {
     const fetchOrders = async () => {
@@ -51,6 +79,8 @@ function OrderMainPage({ user }) {
         tableName: o.place?.placeName || "Table",
         total: parseFloat(o.price),
         createdAt: o.dateTime,
+        items: o.items,
+        employee: o.employee,
       }));
 
         setOrders(mapped);
@@ -62,8 +92,10 @@ function OrderMainPage({ user }) {
       }
     };
 
-    fetchOrders();
-  }, []);
+    if(businessSector) {
+      fetchOrders();
+    }
+  }, [businessSector]);
 
   const totalActive = orders.length;
 
@@ -129,8 +161,13 @@ function OrderMainPage({ user }) {
                 <div className="flex justify-between items-center">
                   <div>
                     <h3 className="text-xl font-semibold text-white mb-1">
-                      {order.tableName}
+                      {businessSector === "CATERING" ? order.tableName : order.items[0].product.name}{order.items.length > 1 ? " ..." : ""}
                     </h3>
+                    {order.employee && (
+                      <p className="text-sm text-slate-300 mb-1">
+                        Handled by: {order.employee.name} {order.employee.surname}
+                      </p>
+                    )}
                     <p className="text-sm text-slate-400 flex items-center">
                       <span className="mr-1">⏱</span>
                       {formatTimeAgo(order.createdAt)}

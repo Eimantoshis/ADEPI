@@ -81,7 +81,9 @@ function App() {
       }
     }
 
-    if(user) checkBusinessSector();
+    if (user && user.role !== "SUPER_ADMIN") {
+      checkBusinessSector();
+    }
   }, [user]);
 
   if (loading) {
@@ -101,10 +103,10 @@ function App() {
         {user?.role === "WORKER" && (
           <>
             <Route path="/" element={<StaffHomePage user={user} setUser={setUser} />} />
-            <Route path="/orders" element={<OrderMainPage />} />
-            <Route path="/orders/create" element={<OrderCreationPage />} />
-            <Route path="/orders/:id" element={<OrderCreationPage />} />
-            <Route path="/orders/closed" element={<ClosedOrdersPage />} />
+            <Route path="/orders" element={<OrderMainPage user={user} />} />
+            <Route path="/orders/create" element={<OrderCreationPage user={user} />} />
+            <Route path="/orders/:id" element={<OrderCreationPage user={user} />} />
+            <Route path="/orders/closed" element={<ClosedOrdersPage user={user} />} />
 
             <Route path="/reservations" element={<ReservationsPage user={user}/>} />
           </>
@@ -119,13 +121,13 @@ function App() {
             <Route path="/products/add" element={businessSector === "CATERING" ? <ProductCreationPage user={user} /> : <ServiceCreationPage user={user} />} />
             <Route path="/products/:id" element={businessSector === "CATERING" ? <ProductEditPage user={user} /> : <ServiceEditPage user={user} />} />
 
-            <Route path="/orders" element={<OrderMainPage />} />
-            <Route path="/orders/create" element={<OrderCreationPage />} />
-            <Route path="/orders/:id" element={<OrderCreationPage />} />
+            <Route path="/orders" element={<OrderMainPage user={user} />} />
+            <Route path="/orders/create" element={<OrderCreationPage user={user} />} />
+            <Route path="/orders/:id" element={<OrderCreationPage user={user} />} />
             <Route path="/discounts" element={<DiscountMainPage />}/>
             <Route path="/discounts/create" element={<DiscountCreationPage />}/>
             <Route path="/discounts/edit/:id" element={<DiscountCreationPage />} />
-            <Route path="/orders/closed" element={<ClosedOrdersPage />} />
+            <Route path="/orders/closed" element={<ClosedOrdersPage user={user} />} />
             <Route path="/reservations" element={<ReservationsPage user={user}/>} />
           </>
         )}       
@@ -163,7 +165,7 @@ function App() {
 
             <Route path="/taxes" element={<Taxes user={user} />} />
             <Route path="/discounts" element={<DiscountMainPage />}/>
-            <Route path="/discounts/create" element={<DiscountCreationPage />}/>
+            <Route path="/discounts/create" element={<DiscountCreationPage user={user} />}/>
             <Route path="/discounts/edit/:id" element={<DiscountCreationPage />} />
           </>
         )}

@@ -700,7 +700,7 @@ function ServiceCreationPage({ user }) {
                             New Variation Group
                         </h2>
                         <p className="text-slate-300 text-sm text-center mb-6">
-                            Enter a name for the variation group (e.g., Size, Color, Type)
+                            Enter a name for the variation group (e.g., Type, Gender)
                         </p>
 
                         <div className="mb-6">

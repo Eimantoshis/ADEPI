@@ -97,7 +97,7 @@ export const getProductById = async (req, res) => {
 
 export const createProduct = async (req, res) => {
     try {
-        const { name, description, price, taxRateId, status, variationGroups } = req.body;
+        const { name, description, price, taxRateId, status, performedById, variationGroups } = req.body;
 
         if (!req.user) {
             logWarn('Unauthorized createProduct attempt', {
@@ -164,6 +164,14 @@ export const createProduct = async (req, res) => {
             return res.status(400).json({ error: "Invalid tax group" });
         }
 
+        if (!performedById) {
+            logWarn('Product creation failed - employee not selected', {
+                userId: req.user.id,
+                email: req.user.email,
+            });
+            return res.status(400).json({ error: "Employee not selected" });
+        } 
+
         // Validate variation groups
         for (let group of variationGroups || []) {
             const groupPattern = /^(?!\s)[\p{L}0-9 \-_&]{1,30}(?<!\s)$/u;
@@ -217,6 +225,7 @@ export const createProduct = async (req, res) => {
                     price: parseFloat(price),
                     taxRateId: taxRateId,
                     status,
+                    performedById,
                     businessId,
 
                     // Nested creation of variation groups
@@ -265,7 +274,7 @@ export const createProduct = async (req, res) => {
 export const updateProduct = async (req, res) => {
     try {
         const { productId } = req.params;
-        const { name, description, price, taxRateId, status, variationGroups } = req.body;
+        const { name, description, price, taxRateId, status, performedById, variationGroups } = req.body;
 
         if (!req.user) {
             logWarn('Unauthorized updateProduct attempt', {
@@ -414,7 +423,8 @@ export const updateProduct = async (req, res) => {
                     description: description ?? product.description,
                     price: price ?? product.price,
                     taxRateId: taxRateId ?? product.taxRateId,
-                    status: status ?? product.status
+                    status: status ?? product.status,
+                    performedById: performedById
                 }
                 // include: { variationGroups: { include: { variations: true } } }
             });

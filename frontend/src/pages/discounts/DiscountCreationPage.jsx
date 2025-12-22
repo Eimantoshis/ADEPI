@@ -3,7 +3,7 @@ import { ChevronRight, ChevronDown } from 'lucide-react';
 import { BackButton } from '../../components/BackButton';
 import { useParams, useNavigate } from 'react-router-dom';
 
-const DiscountCreationPage = () => {
+const DiscountCreationPage = (user) => {
   const { id: discountId } = useParams();
   const navigate = useNavigate();
   const [discountValue, setDiscountValue] = useState('');
@@ -19,6 +19,34 @@ const DiscountCreationPage = () => {
   const [selectedProductId, setSelectedProductId] = useState(null);
   const [selectedProductName, setSelectedProductName] = useState('');
   const today = new Date().toISOString().split("T")[0];;
+
+  const[businessSector, setBusinessSector] = useState(null);
+
+  useEffect(() => {
+      const checkBusinessSector = async () => {
+        try {
+            const res = await fetch('/api/business/sector', {
+                credentials: 'include'
+            });
+            
+            if (res.ok) {
+                const data = await res.json();
+                setBusinessSector(data.sector);          
+            } else {
+                setBusinessSector(null);
+            }
+        } catch (error) {
+            console.error('Business sector check failed:', error);
+            setBusinessSector(null);
+        } finally {
+            // setLoading(false);
+        }
+        }
+
+        if (user && user.role !== "SUPER_ADMIN") {
+            checkBusinessSector();
+        }
+    }, [user]);
 
   useEffect(() => {
     if (!discountId) return;
@@ -211,7 +239,7 @@ const DiscountCreationPage = () => {
               </div>
             </div>
             <div className="bg-gray-400 rounded flex items-center justify-between px-4 py-3">
-                <span className="text-white font-medium">Apply to individual item</span>
+                <span className="text-white font-medium">Apply to individual {businessSector === "CATERING" ? "item" : "service" }</span>
                 <button
                 onClick={() => setApplyToIndividual(!applyToIndividual)}
                 className={`w-14 h-8 rounded transition-colors ${
@@ -234,7 +262,7 @@ const DiscountCreationPage = () => {
                   disabled={loadingProducts}
                 >
                   <span className="font-medium">
-                    {loadingProducts ? 'Loading products' : (selectedProductName || 'Select a product')}
+                    {loadingProducts ? (businessSector === "CATERING" ? 'Loading products' : 'Loading services') : (selectedProductName || (businessSector === "CATERING" ? 'Select a product' : 'Select a service'))}
                   </span>
                   <ChevronDown className="w-5 h-5" />
                 </button>
